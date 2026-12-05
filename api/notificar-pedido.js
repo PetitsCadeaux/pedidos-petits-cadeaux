@@ -11,6 +11,8 @@
 // Resend — por eso este mail es para avisar A NADIA, no un comprobante
 // para el cliente (eso necesita un dominio propio, ver sql/notas).
 
+import { enviarPush } from "../lib/push.js";
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ ok: false, error: "Método no permitido" });
@@ -19,12 +21,22 @@ export default async function handler(req, res) {
   const RESEND_API_KEY = process.env.RESEND_API_KEY;
   const NOTIFY_EMAIL = process.env.NOTIFY_EMAIL || "nadia.tarifa@gmail.com";
 
-  if (!RESEND_API_KEY) {
-    return res.status(200).json({ ok: false, error: "Falta configurar RESEND_API_KEY en Vercel" });
-  }
-
   try {
-    const { tienda, comercio, whatsapp, domicilio, productos, total, canal, observaciones } = req.body || {};
+    const { tienda, comercio, whatsapp, domicilio, productos, total, canal, observaciones, prueba } = req.body || {};
+
+    // Aviso push al celular / compu (independiente del mail).
+    const cant = (Array.isArray(productos) ? productos : []).reduce((a, p) => a + (Number(p.cantidad) || 0), 0);
+    const montoTxt = total == null ? "total a confirmar" : "$" + Math.round(total).toLocaleString("es-AR");
+    const push = await enviarPush(prueba
+      ? { title: "🔔 Avisos activados", body: "Listo: te va a llegar un aviso con cada pedido nuevo.", url: "/admin/admin.html" }
+      : { title: "🛒 Nuevo pedido — " + String(comercio || "un cliente").slice(0, 60),
+          body: [cant ? cant + " unidades" : "", montoTxt, canal || tienda || ""].filter(Boolean).join(" · ").slice(0, 160),
+          url: "/admin/admin.html" });
+    if (prueba) return res.status(200).json({ ok: true, push });
+
+    if (!RESEND_API_KEY) {
+      return res.status(200).json({ ok: false, push, error: "Falta configurar RESEND_API_KEY en Vercel (el aviso push funciona igual)" });
+    }
 
     const money = (n) => n == null ? "A confirmar" : "$" + Math.round(n).toLocaleString("es-AR");
 
@@ -56,9 +68,9 @@ export default async function handler(req, res) {
     });
     const data = await r.json();
     if (!r.ok) {
-      return res.status(200).json({ ok: false, error: data.message || "Resend rechazó el envío", detalle: data });
+      return res.status(200).json({ ok: false, push, error: data.message || "Resend rechazó el envío", detalle: data });
     }
-    return res.status(200).json({ ok: true, id: data.id });
+    return res.status(200).json({ ok: true, push, id: data.id });
   } catch (e) {
     return res.status(200).json({ ok: false, error: e.message || "Error desconocido" });
   }

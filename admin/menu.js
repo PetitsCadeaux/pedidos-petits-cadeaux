@@ -106,4 +106,5 @@
   if(window.Perm&&Perm.ready)Perm.ready.then(permisos);
  }
  build();
+ try{var sc=document.createElement("script");sc.src="avisos.js";sc.defer=true;document.body.appendChild(sc)}catch(e){}
 })();
