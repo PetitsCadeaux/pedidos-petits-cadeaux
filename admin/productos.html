@@ -93,7 +93,7 @@ button{border:0;border-radius:13px;font:800 14px Inter,Arial,sans-serif;cursor:p
   </div>
 
   <label>Nombre<input id="fNombre" placeholder="Ej. Llavero 3D Corazón"></label>
-  <label>Disponible desde <span style="font-weight:400;color:var(--muted)">(opcional: hasta esa fecha los clientes no lo ven)</span>
+  <label>Disponible desde <span style="font-weight:400;color:var(--muted)">(opcional: los clientes lo ven con la leyenda «Disponible a partir del…» y la entrega es desde esa fecha)</span>
    <input id="fDesde" type="date">
   </label>
   <label>Categoría
@@ -424,7 +424,7 @@ function renderLista(){
     ${img}
     <div class="prod-info">
      <div class="prod-name">${p.nombre}</div>
-     <div class="prod-meta">${precioTxt}${p.activo?"":" · oculto"}${p.disponible_desde&&p.disponible_desde>new Date().toLocaleDateString("en-CA",{timeZone:"America/Argentina/Buenos_Aires"})?" · 🕒 se publica el "+p.disponible_desde.split("-").reverse().join("/"):""}</div>
+     <div class="prod-meta">${precioTxt}${p.activo?"":" · oculto"}${p.disponible_desde&&p.disponible_desde>new Date().toLocaleDateString("en-CA",{timeZone:"America/Argentina/Buenos_Aires"})?" · 🕒 disponible desde el "+p.disponible_desde.split("-").reverse().join("/"):""}</div>
     </div>
     <div class="prod-actions">
      <button type="button" class="btn-sec" onclick="editarProducto(${p.id})">✏️ Editar</button>

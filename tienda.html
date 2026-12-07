@@ -61,6 +61,7 @@
   .product-card .in-cart-tag{position:absolute;top:8px;right:8px;background:var(--purple);color:#fff;font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.18);}
   .product-card .pc-body{padding:11px 12px 13px;display:flex;flex-direction:column;gap:4px;flex:1;}
   .product-card .name{font-weight:700;font-size:14px;line-height:1.25;}
+  .soon-tag{display:inline-block;margin:3px 0 2px;padding:2px 8px;border-radius:999px;background:#fff6dc;border:1px solid #f0dc9a;color:#6b5200;font-size:11.5px;font-weight:700}
   .product-card .from-price{font-size:12px;color:var(--muted);}
   .product-card .from-price strong{color:var(--purple);font-size:15px;font-weight:800;}
   .product-card .pc-btn{
@@ -369,6 +370,12 @@ let activeFilter="Todos";
 const ORDEN_CAT=["dulces","hamburguesa","pancho","variedad","gastronomic"];
 function rangoCat(c){const n=String(c||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");const i=ORDEN_CAT.findIndex(k=>n.startsWith(k));return i<0?99:i}
 function ordenarCat(arr,getCat){return arr.map((x,k)=>[x,k]).sort((a,b)=>rangoCat(getCat(a[0]))-rangoCat(getCat(b[0]))||a[1]-b[1]).map(z=>z[0])}
+// Productos "Disponible desde": se ven y se pueden pedir; se despachan desde esa fecha.
+function hoyAR(){return new Date().toLocaleDateString("en-CA",{timeZone:"America/Argentina/Buenos_Aires"})}
+function esProximo(p){return !!(p&&p.disponible_desde&&p.disponible_desde>hoyAR())}
+function fmtISOcorto(iso){const a=String(iso).split("-");return a[2]+"/"+a[1]}
+function fechaMinCarrito(){let m="";carrito().forEach(x=>{if(esProximo(x.p)&&x.p.disponible_desde>m)m=x.p.disponible_desde});return m}
+
 async function cargarProductos(){
   $("catalog").innerHTML='<div style="padding:30px;text-align:center;color:var(--muted)">Cargando catálogo...</div>';
   try{
@@ -459,6 +466,7 @@ function renderCatalog(){
         </div>
         <div class="pc-body">
           <div class="name">${p.nombre}</div>
+          ${esProximo(p)?`<div class="soon-tag">🕒 Disponible a partir del ${fmtISOcorto(p.disponible_desde)}</div>`:""}
           <div class="price">${money(base)}</div>
           ${packs?`<div class="packs">${packs}</div>`:""}
         </div>
@@ -730,6 +738,7 @@ function renderModalCart(){
   const falta=ENVIO_GRATIS_DESDE-totalCarrito();
   if(items.length&&falta>0)html+=`<div class="cart-item" style="color:#1e7a3c;font-size:13px">🚚 Sumá ${money(falta)} más y el envío es gratis en CABA y Gran Buenos Aires</div>`;
   else if(items.length&&!zonaEnvioGratis())html+=`<div class="cart-item" style="color:#1e7a3c;font-size:13px">🚚 Envío gratis en CABA y Gran Buenos Aires por compras desde ${money(ENVIO_GRATIS_DESDE)}</div>`;
+  {const m=fechaMinCarrito();if(m)html+=`<div class="cart-item" style="color:#6b5200;font-size:13px">🕒 Tu pedido incluye productos disponibles a partir del ${fmtISOcorto(m)}: lo enviamos desde esa fecha.</div>`}
   $("cartItems").innerHTML=html;
   $("cartItems").querySelectorAll(".cart-item-remove").forEach(btn=>{
     btn.addEventListener("click",()=>quitarDelCarrito(parseInt(btn.dataset.i)));
@@ -773,7 +782,9 @@ async function enviarPedido(){
   const cp=$("fCP").value.trim();
   const direccion=[`${calle} ${altura}`.trim(),pisoDepto,localidad,provincia].filter(Boolean).join(", ");
   const pago=$("fPago").value;
-  const obs=$("fObs").value.trim();
+  const obs0=$("fObs").value.trim();
+  const mDesde=fechaMinCarrito();
+  const obs=mDesde?((obs0?obs0+" | ":"")+"Incluye productos disponibles desde el "+fmtISOcorto(mDesde)+": enviar desde esa fecha"):obs0;
   const msg=$("modalMsg");
   const btn=$("sendOrder");
   const payLink=$("payLink");
