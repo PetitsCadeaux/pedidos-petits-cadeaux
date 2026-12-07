@@ -389,6 +389,16 @@ async function guardarProducto(){
 }
 $("guardarBtn").addEventListener("click",guardarProducto);
 
+async function toggleSinStock(id,actual){
+ try{
+  await apiFetch("/rest/v1/productos_catalogo?id=eq."+id,{
+   method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify({sin_stock:!actual})
+  });
+  const p=productos.find(x=>x.id===id);
+  if(p)p.sin_stock=!actual;
+  renderLista();
+ }catch(e){alert("No se pudo actualizar (¿corriste sql-sin-stock.sql?): "+(e.message||"error desconocido"))}
+}
 async function toggleActivo(id,activo){
  try{
   await apiFetch("/rest/v1/productos_catalogo?id=eq."+id,{
@@ -424,10 +434,11 @@ function renderLista(){
     ${img}
     <div class="prod-info">
      <div class="prod-name">${p.nombre}</div>
-     <div class="prod-meta">${precioTxt}${p.activo?"":" · oculto"}${p.disponible_desde&&p.disponible_desde>new Date().toLocaleDateString("en-CA",{timeZone:"America/Argentina/Buenos_Aires"})?" · 🕒 disponible desde el "+p.disponible_desde.split("-").reverse().join("/"):""}</div>
+     <div class="prod-meta">${precioTxt}${p.activo?"":" · oculto"}${p.sin_stock?" · ⛔ sin stock":""}${p.disponible_desde&&p.disponible_desde>new Date().toLocaleDateString("en-CA",{timeZone:"America/Argentina/Buenos_Aires"})?" · 🕒 disponible desde el "+p.disponible_desde.split("-").reverse().join("/"):""}</div>
     </div>
     <div class="prod-actions">
      <button type="button" class="btn-sec" onclick="editarProducto(${p.id})">✏️ Editar</button>
+     <button type="button" class="btn-sec" onclick="toggleSinStock(${p.id},${!!p.sin_stock})">${p.sin_stock?"✅ Hay stock":"⛔ Sin stock"}</button>
      <button type="button" class="btn-sec" onclick="toggleActivo(${p.id},${p.activo})">${p.activo?"🙈 Ocultar":"👁️ Mostrar"}</button>
      <button type="button" class="btn-sec" style="color:#9b3040" onclick="borrarProducto(${p.id})">🗑️ Borrar</button>
     </div>
