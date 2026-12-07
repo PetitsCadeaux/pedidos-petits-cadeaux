@@ -5,12 +5,12 @@
 alter table productos_catalogo add column if not exists disponible_desde date;
 
 with nuevos(nombre, cat, foto, comercio, tienda) as (values
-  ('Trigo Inflado Azucarado x 100 grs El Makzal',  'Variedades', '/fotos-productos/makzal-trigo-inflado.jpg',      1430, 1950),
-  ('Bolitas de Color x 60 grs El Makzal',          'Variedades', '/fotos-productos/makzal-bolitas-de-color.jpg',    650,  890),
-  ('Palitos de Queso x60 grs El Makzal',           'Variedades', '/fotos-productos/makzal-palitos-de-queso.jpg',    650,  890),
-  ('Pochoclos Acaramelados x 85 grs El Makzal',    'Variedades', '/fotos-productos/makzal-pochoclos.jpg',          1250, 1690),
-  ('Palitos Salados x 200 grs El Makzal',          'Variedades', '/fotos-productos/makzal-palitos-salados.jpg',    1950, 2640),
-  ('Garrapiñada x 100 grs El Makzal',              'Variedades', '/fotos-productos/makzal-garrapinada.jpg',         890, 1200)
+  ('Trigo Inflado Azucarado x 100 grs El Makzal',  'Snacks', '/fotos-productos/makzal-trigo-inflado.jpg',      1430, 1950),
+  ('Bolitas de Color x 60 grs El Makzal',          'Snacks', '/fotos-productos/makzal-bolitas-de-color.jpg',    650,  890),
+  ('Palitos de Queso x60 grs El Makzal',           'Snacks', '/fotos-productos/makzal-palitos-de-queso.jpg',    650,  890),
+  ('Pochoclos Acaramelados x 85 grs El Makzal',    'Snacks', '/fotos-productos/makzal-pochoclos.jpg',          1250, 1690),
+  ('Palitos Salados x 200 grs El Makzal',          'Snacks', '/fotos-productos/makzal-palitos-salados.jpg',    1950, 2640),
+  ('Garrapiñada x 100 grs El Makzal',              'Snacks', '/fotos-productos/makzal-garrapinada.jpg',         890, 1200)
 )
 -- Lista 1 (comercio) y Lista 2 (mayorista): mismo precio cargado
 insert into productos_catalogo (negocio, nombre, categoria, foto, precio, activo, disponible_desde)
