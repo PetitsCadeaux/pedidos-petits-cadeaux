@@ -371,6 +371,7 @@ const ORDEN_CAT=["dulces","hamburguesa","pancho","variedad","gastronomic"];
 function rangoCat(c){const n=String(c||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");const i=ORDEN_CAT.findIndex(k=>n.startsWith(k));return i<0?99:i}
 function ordenarCat(arr,getCat){return arr.map((x,k)=>[x,k]).sort((a,b)=>rangoCat(getCat(a[0]))-rangoCat(getCat(b[0]))||a[1]-b[1]).map(z=>z[0])}
 // Productos "Disponible desde": se ven y se pueden pedir; se despachan desde esa fecha.
+function fotoSrc(f){return f.charAt(0)==="/"?f:BUCKET+f}
 function hoyAR(){return new Date().toLocaleDateString("en-CA",{timeZone:"America/Argentina/Buenos_Aires"})}
 function esProximo(p){return !!(p&&p.disponible_desde&&p.disponible_desde>hoyAR())}
 function fmtISOcorto(iso){const a=String(iso).split("-");return a[2]+"/"+a[1]}
@@ -451,7 +452,7 @@ function renderCatalog(){
   $("catalog").innerHTML=lista.map((p)=>{
     const i=PRODUCTOS.indexOf(p);
     const enCarrito=selected[i]!=null;
-    const imgTag=p.foto?`<img src="${BUCKET}${p.foto}" alt="${p.nombre}" loading="lazy">`:`<div class="ph-noimg">Sin foto</div>`;
+    const imgTag=p.foto?`<img src="${fotoSrc(p.foto)}" alt="${p.nombre}" loading="lazy">`:`<div class="ph-noimg">Sin foto</div>`;
     const base=p.tiers[0].precio;
     let maxOff=0,mejor=null;
     p.tiers.forEach(t=>{if(t.qty>1){const off=Math.round((1-t.precio/(t.qty*base))*100);if(off>maxOff){maxOff=off;mejor=t}}});
@@ -489,7 +490,7 @@ let productoAbierto=null;
 function abrirProducto(i){
   productoAbierto=i;
   const p=PRODUCTOS[i];
-  $("pmPhoto").innerHTML=p.foto?`<img src="${BUCKET}${p.foto}" alt="">`:`<div class="ph-noimg">Sin foto</div>`;
+  $("pmPhoto").innerHTML=p.foto?`<img src="${fotoSrc(p.foto)}" alt="">`:`<div class="ph-noimg">Sin foto</div>`;
   $("pmName").textContent=p.nombre;
   renderTiersModal();
   $("productModalBg").classList.add("open");
@@ -510,7 +511,7 @@ function datosEstructurados(){
     const items=PRODUCTOS.map(p=>{
       const t=Array.isArray(p.tiers)&&p.tiers.length?p.tiers[0]:null;
       const precio=t?t.precio:p.precio;
-      return {"@type":"Product","name":p.nombre,"category":p.categoria,"image":p.foto?BUCKET+p.foto:undefined,"url":linkProducto(p).split("&")[0],
+      return {"@type":"Product","name":p.nombre,"category":p.categoria,"image":p.foto?fotoSrc(p.foto):undefined,"url":linkProducto(p).split("&")[0],
         "offers":{"@type":"Offer","priceCurrency":"ARS","price":String(Math.round(precio||0)),"availability":"https://schema.org/InStock"}};
     }).filter(x=>x.offers.price!=="0");
     const el=document.createElement("script");el.type="application/ld+json";

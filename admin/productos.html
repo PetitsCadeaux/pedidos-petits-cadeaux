@@ -310,7 +310,7 @@ function editarProducto(id){
  fotoFile=null;$("fFoto").value="";
  if(p.foto){
   const folder=p.negocio==="regaleria"?"regaleria/":"";
-  $("fotoPreview").src=BUCKET_BASE+folder+p.foto;
+  $("fotoPreview").src=p.foto.charAt(0)==="/"?p.foto:BUCKET_BASE+folder+p.foto;
   $("fotoPreviewWrap").style.display="block";
  }else{
   $("fotoPreviewWrap").style.display="none";
@@ -419,7 +419,7 @@ function renderLista(){
  $("prodList").innerHTML=Object.keys(porCategoria).sort().map(cat=>{
   const items=porCategoria[cat].map(p=>{
    const precioTxt=p.negocio==="tienda"?(p.tiers&&p.tiers[0]?"Desde "+money(p.tiers[0].precio):"-"):money(p.precio);
-   const img=p.foto?`<img class="prod-thumb" src="${BUCKET_BASE+folder+p.foto}">`:`<div class="prod-thumb"></div>`;
+   const img=p.foto?`<img class="prod-thumb" src="${p.foto.charAt(0)==='/'?p.foto:BUCKET_BASE+folder+p.foto}">`:`<div class="prod-thumb"></div>`;
    return `<div class="prod-row ${p.activo?"":"inactivo"}">
     ${img}
     <div class="prod-info">
