@@ -93,6 +93,9 @@ button{border:0;border-radius:13px;font:800 14px Inter,Arial,sans-serif;cursor:p
   </div>
 
   <label>Nombre<input id="fNombre" placeholder="Ej. Llavero 3D Corazón"></label>
+  <label>Disponible desde <span style="font-weight:400;color:var(--muted)">(opcional: hasta esa fecha los clientes no lo ven)</span>
+   <input id="fDesde" type="date">
+  </label>
   <label>Categoría
    <input id="fCategoria" list="catList" placeholder="Ej. Impresos 3D">
    <datalist id="catList"></datalist>
@@ -279,7 +282,7 @@ function limpiarForm(){
  editandoId=null;
  $("fNombre").value="";$("fCategoria").value="";
  $("fPrecioX1").value="";$("fPrecioX3").value="";$("fPrecioX5").value="";
- $("fPrecioUnidad").value="";$("fDescripcion").value="";$("fStockProd").value="";
+ $("fPrecioUnidad").value="";$("fDescripcion").value="";$("fStockProd").value="";$("fDesde").value="";
  $("fFoto").value="";fotoFile=null;$("fotoPreviewWrap").style.display="none";
  $("formTitle").textContent="Nuevo producto";
  $("guardarBtn").textContent="Guardar producto";
@@ -294,6 +297,7 @@ function editarProducto(id){
  $("fNombre").value=p.nombre;
  $("fCategoria").value=p.categoria;
  $("fDescripcion").value=p.descripcion||"";
+ $("fDesde").value=p.disponible_desde||"";
  if(p.negocio==="tienda"){
   const t=p.tiers||[];
   $("fPrecioX1").value=t[0]?t[0].precio:"";
@@ -326,6 +330,8 @@ async function guardarProducto(){
  if(!nombre||!categoria){msg.innerHTML='<div class="err">Completá nombre y categoría.</div>';return}
 
  let body={negocio:negocioForm,nombre,categoria,descripcion:descripcion||null};
+ { const dd=$("fDesde").value, prevD=editandoId?(productos.find(x=>x.id===editandoId)||{}).disponible_desde:null;
+   if(dd||prevD)body.disponible_desde=dd||null; } // requiere correr sql-disponible-desde.sql
 
  if(negocioForm==="tienda"){
   const x1=parseFloat($("fPrecioX1").value);
@@ -418,7 +424,7 @@ function renderLista(){
     ${img}
     <div class="prod-info">
      <div class="prod-name">${p.nombre}</div>
-     <div class="prod-meta">${precioTxt}${p.activo?"":" · oculto"}</div>
+     <div class="prod-meta">${precioTxt}${p.activo?"":" · oculto"}${p.disponible_desde&&p.disponible_desde>new Date().toLocaleDateString("en-CA",{timeZone:"America/Argentina/Buenos_Aires"})?" · 🕒 se publica el "+p.disponible_desde.split("-").reverse().join("/"):""}</div>
     </div>
     <div class="prod-actions">
      <button type="button" class="btn-sec" onclick="editarProducto(${p.id})">✏️ Editar</button>
