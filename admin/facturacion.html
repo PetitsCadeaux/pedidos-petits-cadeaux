@@ -56,6 +56,7 @@ tr.hl td{background:#fff8d9}
 td.num,th.num{text-align:right;white-space:nowrap}
 .tag{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:800;font-size:11.5px;white-space:nowrap}
 .tag.fac{background:#e6f7ee;color:#177a4d}.tag.rem{background:#fff1de;color:#a15b00}.tag.sin{background:#fde8e8;color:#a13030}.tag.nc{background:#ede6fb;color:#5a2f8a}
+.fpago{font:inherit;font-size:12px;padding:2px 4px;border:1px solid #d9cfe6;border-radius:6px;background:#fff;color:inherit}.fp-row{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .pay{padding:7px 9px;font-size:12.5px;font-weight:800;border-width:1.5px;margin:0;min-width:130px}
 .pg-Pendiente{background:#fff1de;color:#a15b00;border-color:#f0cf94}.pg-Efectivo{background:#e6f7ee;color:#177a4d;border-color:#a9e3c4}.pg-Transferencia{background:#e8f0fe;color:#1a56b0;border-color:#b9d0f7}.pg-TransfPend{background:#eef3ff;color:#1a56b0;border:1px dashed #6f95d8}.pg-Demorado{background:#fde8e8;color:#a13030;border-color:#f3bcbc}.pg-Mercado{background:#e0f2ff;color:#0a5a8c;border-color:#a8d8f0}
 .empty,.loading{padding:30px;text-align:center;color:#817287}
@@ -104,6 +105,7 @@ if(!session){$("noSession").style.display="block"}else{$("app").style.display="b
 
 const fmtNro=(pv,n)=>String(pv||0).padStart(4,"0")+"-"+String(n||0).padStart(8,"0");
 const diaISO=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+const fechaAR=iso=>iso?new Date(iso).toLocaleDateString("en-CA",{timeZone:"America/Argentina/Buenos_Aires"}):"";
 const fmtD=iso=>{if(!iso)return"-";const[y,m,d]=String(iso).slice(0,10).split("-");return d+"/"+m+"/"+y};
 const TP="Transf. pendiente";
 const PAGOS=["Pendiente",TP,"Efectivo","Transferencia","Mercado Pago","Demorado"];
@@ -208,7 +210,7 @@ function render(){
   +visibles.map(o=>{
    const i=info(o);
    const fecha=fmtD(i.fechaDoc||o.created_at);
-   const cob=i.doc?`<select class="pay ${pgClase(i.pago)}" data-id="${o.id}">${PAGOS.map(p=>`<option value="${p}" ${p===i.pago?"selected":""}>${p==="Pendiente"?"Por cobrar":(p===TP?"Por cobrar · Transferencia":(p==="Demorado"?"Demorado":"Cobrado · "+p))}</option>`).join("")}</select>`+(i.cobrado&&o.cobro_fecha?'<div class="muted">Cobrado el '+fmtD(o.cobro_fecha)+'</div>':'<div class="muted">Cliente eligió: '+esc(o.estado_pago||"-")+'</div>'):'<span class="muted">—</span>';
+   const cob=i.doc?`<select class="pay ${pgClase(i.pago)}" data-id="${o.id}">${PAGOS.map(p=>`<option value="${p}" ${p===i.pago?"selected":""}>${p==="Pendiente"?"Por cobrar":(p===TP?"Por cobrar · Transferencia":(p==="Demorado"?"Demorado":"Cobrado · "+p))}</option>`).join("")}</select>`+((i.cobrado||i.pago===TP)?'<div class="muted fp-row">'+(i.cobrado?"Cobrado el":"Pagará el")+' <input type="date" class="fpago" data-id="'+o.id+'" value="'+fechaAR(o.cobro_fecha)+'"></div>':'<div class="muted">Cliente eligió: '+esc(o.estado_pago||"-")+'</div>'):'<span class="muted">—</span>';
    const acc=i.doc
     ?`<button class="chip" onclick="window.open('comprobante.html?ids=${o.id}','_blank')">🖨️ Ver / imprimir</button> <button class="chip" title="Avisar al cliente por WhatsApp" onclick="avisarWA(${o.id})">💬</button>`+(i.remito&&!i.factura?` <button class="btn-red" onclick="location.href='comprobante.html?ids=${o.id}'" title="Emitir la Factura C de este remito">🧾 Facturar (ARCA)</button>`:"")
     :`<button class="btn-main" onclick="location.href='admin.html?facturar=${o.id}'">🧾 Facturar</button>`;
@@ -216,9 +218,21 @@ function render(){
   }).join("")+'</tbody></table>'+pager;
  $("chkAll").addEventListener("change",e=>document.querySelectorAll(".chk:not(:disabled)").forEach(c=>c.checked=e.target.checked));
  document.querySelectorAll("select.pay").forEach(s=>s.addEventListener("change",()=>cambiarPago(Number(s.dataset.id),s)));
+ document.querySelectorAll("input.fpago").forEach(inp=>inp.addEventListener("change",()=>cambiarFechaPago(Number(inp.dataset.id),inp)));
 }
 
 function irPag(n){pagina=n;render();window.scrollTo({top:0,behavior:"smooth"})}
+async function cambiarFechaPago(id,inp){
+ const o=datos.find(x=>x.id===id);if(!o)return;
+ const nuevo=inp.value?inp.value+"T12:00:00-03:00":null;
+ inp.disabled=true;
+ try{
+  const r=await fetch(SUPABASE_URL+"/rest/v1/pedidos_distribuidora?id=eq."+id,{method:"PATCH",headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+session.access_token,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({cobro_fecha:nuevo})});
+  if(!r.ok)throw new Error("No se pudo guardar la fecha");
+  Audit.log(id,"Fecha de pago modificada",(info(o).pago===TP?"Pagará el ":"Cobrado el ")+(inp.value?fmtD(inp.value):"(sin fecha)")+(o.comercio?" · "+o.comercio:"")+" (Facturación)");
+  o.cobro_fecha=nuevo;inp.disabled=false;
+ }catch(e){alert(e.message);inp.value=fechaAR(o.cobro_fecha);inp.disabled=false}
+}
 async function cambiarPago(id,sel){
  const valor=sel.value,o=datos.find(x=>x.id===id);
  // Si este pedido se cobró con una cobranza registrada en Cuenta corriente, se deshace desde ahí (para que los saldos no se desfasen).
