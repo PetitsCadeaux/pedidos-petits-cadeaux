@@ -191,21 +191,20 @@ function aplicarFiltro(){
  const total=currentRows.reduce((s,o)=>s+(o.total||0),0);
 
  $("tablaWrap").innerHTML=`<table>
-  <thead><tr><th>Fecha entrega</th><th>Dirección</th><th>Remito N°</th><th>Canal</th><th class="num">Importe</th><th>Modo de pago</th><th class="chk">Pago</th></tr></thead>
+  <thead><tr><th>Canal</th><th>Remito N°</th><th>Dirección</th><th class="num">Importe</th><th>Modo de pago</th><th class="chk">Pago</th></tr></thead>
   <tbody>${currentRows.map(o=>{
    const pago=o.estado_pago||"Pendiente";
    const clase=pago==="Efectivo"?"efectivo":pago==="Transferencia"?"transferencia":pago==="Demorado"?"demorado":"pendiente";
    return `<tr>
-    <td>${fmtFechaOrden(o)}</td>
-    <td>${o.domicilio||"-"}</td>
-    <td style="white-space:nowrap">${nroRemito(o)}</td>
     <td>${CANAL_NOMBRE[canalDe(o)]}</td>
+    <td style="white-space:nowrap">${nroRemito(o)}</td>
+    <td>${o.domicilio||"-"}</td>
     <td class="num">${o.total==null?"A confirmar":money(o.total)}</td>
     <td><span class="pago-tag ${clase}">${pago}</span></td>
     <td class="chk"><span class="checkbox-print"></span></td>
    </tr>`;
   }).join("")}</tbody>
-  <tfoot><tr><td colspan="4">Total (${currentRows.length} pedidos)</td><td class="num">${money(total)}</td><td colspan="2"></td></tr></tfoot>
+  <tfoot><tr><td colspan="3">Total (${currentRows.length} pedidos)</td><td class="num">${money(total)}</td><td colspan="2"></td></tr></tfoot>
  </table>
  <table class="resumen-pago">
   <thead><tr><th>Resumen por modo de pago</th><th class="num">Pedidos</th><th class="num">Importe</th></tr></thead>
