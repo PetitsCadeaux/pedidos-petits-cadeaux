@@ -138,6 +138,15 @@ function fmtFechaCorta(iso){
 function fechaOrden(o){
  return o.fecha_entrega||(o.created_at||"").slice(0,10);
 }
+const MESES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+function fechaLarga(iso){const[y,m,d]=String(iso).slice(0,10).split("-").map(Number);return d+" de "+MESES[m-1]+" de "+y}
+function fechaReparto(rows){
+ const fs=[...new Set(rows.map(fechaOrden).filter(Boolean))].sort();
+ if(!fs.length)return"";
+ if(fs.length===1)return fechaLarga(fs[0]);
+ return fechaLarga(fs[0])+" al "+fechaLarga(fs[fs.length-1]);
+}
+function nroRemito(o){return o.remito_nro?String(o.remito_pto_vta||1).padStart(4,"0")+"-"+String(o.remito_nro).padStart(8,"0"):"-"}
 function fmtFechaOrden(o){
  if(o.fecha_entrega){const [y,m,d]=o.fecha_entrega.split("-");return `${d}/${m}/${y}`}
  return fmtFechaCorta(o.created_at);
@@ -175,27 +184,28 @@ function aplicarFiltro(){
  });
 
  const subLabel=(dia==="Todos"?"Todos los días":dia)+(canal!=="Todos"?" · "+CANAL_NOMBRE[canal]:"")+(desde||hasta?" · "+(desde||"...")+" a "+(hasta||"..."):"");
- $("printSub").textContent=subLabel;
+ $("printSub").innerHTML="<b>Fecha de reparto: "+fechaReparto(currentRows)+"</b><br>"+subLabel;
 
  if(!currentRows.length){$("tablaWrap").innerHTML='<div class="empty">No hay pedidos que coincidan con el filtro.</div>';return}
 
  const total=currentRows.reduce((s,o)=>s+(o.total||0),0);
 
  $("tablaWrap").innerHTML=`<table>
-  <thead><tr><th>Fecha entrega</th><th>Dirección</th><th>Canal</th><th class="num">Importe</th><th>Modo de pago</th><th class="chk">Pago</th></tr></thead>
+  <thead><tr><th>Fecha entrega</th><th>Dirección</th><th>Remito N°</th><th>Canal</th><th class="num">Importe</th><th>Modo de pago</th><th class="chk">Pago</th></tr></thead>
   <tbody>${currentRows.map(o=>{
    const pago=o.estado_pago||"Pendiente";
    const clase=pago==="Efectivo"?"efectivo":pago==="Transferencia"?"transferencia":pago==="Demorado"?"demorado":"pendiente";
    return `<tr>
     <td>${fmtFechaOrden(o)}</td>
     <td>${o.domicilio||"-"}</td>
+    <td style="white-space:nowrap">${nroRemito(o)}</td>
     <td>${CANAL_NOMBRE[canalDe(o)]}</td>
     <td class="num">${o.total==null?"A confirmar":money(o.total)}</td>
     <td><span class="pago-tag ${clase}">${pago}</span></td>
     <td class="chk"><span class="checkbox-print"></span></td>
    </tr>`;
   }).join("")}</tbody>
-  <tfoot><tr><td colspan="3">Total (${currentRows.length} pedidos)</td><td class="num">${money(total)}</td><td colspan="2"></td></tr></tfoot>
+  <tfoot><tr><td colspan="4">Total (${currentRows.length} pedidos)</td><td class="num">${money(total)}</td><td colspan="2"></td></tr></tfoot>
  </table>
  <table class="resumen-pago">
   <thead><tr><th>Resumen por modo de pago</th><th class="num">Pedidos</th><th class="num">Importe</th></tr></thead>
