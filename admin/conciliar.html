@@ -79,6 +79,17 @@ tr.dif td{background:#fff6dc}
    <div id="difEntrega" style="font-weight:800;padding-bottom:10px"></div>
   </div>
  </div>
+
+ <div class="card" id="cobCard">
+  <h2 style="margin:0 0 4px;font-family:'Cormorant Garamond',serif;color:var(--purple);font-size:24px">Cobranza pendiente</h2>
+  <div class="filtros">
+   <label>Ver<br><select id="cobModo"><option value="dia">Solo el reparto de la fecha elegida</option><option value="todo">Toda la deuda, por día de reparto</option></select></label>
+   <label>Mostrar<br><select id="cobFiltro"><option value="">Todo lo pendiente</option><option value="tr">Solo transferencias por cobrar</option><option value="sc">Sin comprobante</option></select></label>
+  </div>
+  <p class="muted" style="margin:10px 0">Acá ves lo que se debe por día de reparto. Tildá <b>📎 Comprobante</b> cuando te lo manden y usá <b>Saldar</b> cuando verifiques el pago: queda cobrado y se refleja en la Cuenta corriente del cliente.</p>
+  <div id="cobTabla"><div class="muted">Cargando...</div></div>
+  <div id="cobMsg"></div>
+ </div>
  <div id="msg"></div>
  <div class="sticky"><span class="muted" id="contador">Sin cambios para guardar</span><button class="btn-main" id="confirmarBtn" disabled>Confirmar conciliación</button></div>
 </div>
@@ -116,12 +127,12 @@ async function cargar(){
  marca={};montos={};
  const f=$("fFecha").value;
  try{
-  const cols="id,comercio,domicilio,total,estado_pago,pagado,cobro,cobro_fecha,canal,manual,fecha_entrega,remito_nro,remito_pto_vta,remito_en,factura_cae,factura_pto_vta,factura_nro,facturado_en,anulado";
+  const cols="id,comercio,domicilio,total,estado_pago,pagado,cobro,cobro_fecha,canal,manual,fecha_entrega,remito_nro,remito_pto_vta,remito_en,cobrado_monto,factura_cae,factura_pto_vta,factura_nro,facturado_en,anulado";
   const r=await api("/rest/v1/pedidos_distribuidora?fecha_entrega=eq."+f+"&select="+cols+"&order=domicilio.asc");
   const d=await r.json();
   if(!r.ok)throw new Error(d.message||"Error al cargar");
   pedidos=d.filter(o=>!o.anulado);
-  render();
+  render();cargarCobranza();
  }catch(e){$("tabla").innerHTML='<div class="err">❌ '+esc(e.message)+'</div>'}
 }
 function visibles(){const c=$("fCanal").value;return pedidos.filter(o=>!c||canalDe(o)===c)}
@@ -223,6 +234,73 @@ $("confirmarBtn").addEventListener("click",async()=>{
  await cargar();
  $("msg").innerHTML=html;
 });
+
+// ===== Cobranza pendiente por día de reparto =====
+let cobRows=[],compro={};
+async function cargarCobranza(){
+ $("cobTabla").innerHTML='<div class="muted">Cargando...</div>';
+ try{
+  const cols="id,comercio,domicilio,total,estado_pago,pagado,cobro,cobro_fecha,cobrado_monto,fecha_entrega,remito_nro,remito_pto_vta,factura_cae,factura_pto_vta,factura_nro,anulado";
+  const r=await api("/rest/v1/pedidos_distribuidora?anulado=eq.false&fecha_entrega=not.is.null&order=fecha_entrega.desc&limit=1500&select="+cols);
+  const d=await r.json();if(!r.ok)throw new Error(d.message||"Error");
+  cobRows=d.filter(o=>!cobradoYa(o)&&tieneDoc(o)&&o.total!=null);
+  compro={};
+  if(cobRows.length){
+   const ids=cobRows.map(o=>o.id);
+   for(let i=0;i<ids.length;i+=150){
+    const re=await api("/rest/v1/auditoria_eventos?pedido_id=in.("+ids.slice(i,i+150).join(",")+")&evento=in.(Comprobante recibido,Comprobante quitado)&select=pedido_id,evento,creado_en&order=creado_en.asc");
+    if(re.ok)(await re.json()).forEach(x=>{compro[x.pedido_id]=x.evento==="Comprobante recibido"});
+   }
+  }
+  renderCob();
+ }catch(e){$("cobTabla").innerHTML='<div class="err">❌ '+esc(e.message)+'</div>'}
+}
+const faltaDe=o=>r2((Number(o.total)||0)-(Number(o.cobrado_monto)||0));
+function renderCob(){
+ const modo=$("cobModo").value,fl=$("cobFiltro").value,f=$("fFecha").value;
+ let v=cobRows.filter(o=>modo==="todo"||o.fecha_entrega===f);
+ if(fl==="tr")v=v.filter(o=>o.cobro===TP);
+ if(fl==="sc")v=v.filter(o=>!compro[o.id]);
+ if(!v.length){$("cobTabla").innerHTML='<div class="ok">✅ No hay deuda pendiente'+(modo==="dia"?" para el reparto del "+fmtD(f):"")+'.</div>';return}
+ const dias={};v.forEach(o=>(dias[o.fecha_entrega]=dias[o.fecha_entrega]||[]).push(o));
+ const hoy=fechaAR(new Date().toISOString());
+ let tot=0;
+ const html=Object.keys(dias).sort().reverse().map(dia=>{
+  const L=dias[dia],sub=L.reduce((a,o)=>a+faltaDe(o),0);tot+=sub;
+  const nc=L.filter(o=>compro[o.id]).length;
+  return `<div style="margin-top:14px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#faf5fc;border-radius:12px;padding:9px 12px"><b>Reparto ${fmtD(dia)} · ${L.length} pedido${L.length===1?"":"s"}</b><span><b>Debe ${money(sub)}</b> <span class="muted">· ${nc}/${L.length} con comprobante</span></span></div>
+  <table><thead><tr><th>Remito N°</th><th>Cliente</th><th class="num">Debe</th><th>Estado</th><th>Comprobante</th><th>Saldar</th></tr></thead><tbody>`+
+  L.map(o=>{
+   const nro=o.remito_nro?fmtNro(o.remito_pto_vta||1,o.remito_nro):"Fact. "+fmtNro(o.factura_pto_vta,o.factura_nro);
+   const parc=(Number(o.cobrado_monto)||0)>0.005;
+   const est=o.cobro===TP?'<span class="chip tr">Por cobrar · Transferencia'+(o.cobro_fecha?" · "+fmtD(fechaAR(o.cobro_fecha)):"")+'</span>':o.cobro==="Demorado"?'<span class="chip pe">Demorado</span>':'<span class="chip pe">Por cobrar</span>';
+   const saldar=parc?'<span class="muted">Cobranza parcial: cerrala desde Cuenta corriente</span>':
+    `<div class="res"><input type="date" class="montoin" style="width:140px;text-align:left" id="cf${o.id}" value="${hoy}"><select class="montoin" style="width:150px;text-align:left" id="cm${o.id}"><option>Transferencia</option><option>Efectivo</option><option>Mercado Pago</option></select><button class="on ef" data-saldar="${o.id}">✅ Saldar</button></div>`;
+   return `<tr><td style="white-space:nowrap">${nro}</td><td><b>${esc(o.comercio||"Sin nombre")}</b> <a class="muted" style="font-weight:700" target="_blank" href="admin.html?pedido=${o.id}">#${o.id}</a><div class="muted">${esc(o.domicilio||"")}</div></td><td class="num"><b>${money(faltaDe(o))}</b></td><td>${est}</td><td><label style="margin:0;white-space:nowrap"><input type="checkbox" data-comp="${o.id}" ${compro[o.id]?"checked":""} style="width:auto;margin:0 6px 0 0"> 📎 Recibido</label></td><td>${saldar}</td></tr>`}).join("")+`</tbody></table></div>`;
+ }).join("");
+ $("cobTabla").innerHTML=html+`<div style="text-align:right;margin-top:12px;font-weight:800;color:var(--purple)">Total pendiente: ${money(tot)}</div>`;
+ document.querySelectorAll("[data-comp]").forEach(c=>c.addEventListener("change",()=>{
+  const id=Number(c.dataset.comp);compro[id]=c.checked;
+  Audit.log(id,c.checked?"Comprobante recibido":"Comprobante quitado","Conciliación de reparto");
+  renderCob();
+ }));
+ document.querySelectorAll("[data-saldar]").forEach(b=>b.addEventListener("click",()=>saldar(Number(b.dataset.saldar),b)));
+}
+async function saldar(id,btn){
+ const o=cobRows.find(x=>x.id===id);if(!o)return;
+ const medio=$("cm"+id).value,fd=$("cf"+id).value;
+ if(!fd){$("cobMsg").innerHTML='<div class="err">Elegí la fecha de pago.</div>';return}
+ btn.disabled=true;btn.textContent="...";
+ try{
+  const r=await api("/rest/v1/pedidos_distribuidora?id=eq."+id,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({cobro:medio,cobro_fecha:fd+"T12:00:00-03:00"})});
+  if(!r.ok)throw new Error("No se pudo guardar");
+  Audit.log(id,"Conciliación de reparto","Saldado · "+medio+" · "+fmtD(fd)+(compro[id]?" · con comprobante":" · sin comprobante registrado"));
+  $("cobMsg").innerHTML='<div class="ok">✅ '+esc(o.comercio||"#"+id)+' (#'+id+') saldado por '+money(faltaDe(o))+' · '+esc(medio)+'. Ya figura cobrado en la Cuenta corriente.</div>';
+  await cargar();
+ }catch(e){btn.disabled=false;btn.textContent="✅ Saldar";$("cobMsg").innerHTML='<div class="err">❌ '+esc(e.message)+'</div>'}
+}
+$("cobModo").addEventListener("change",renderCob);
+$("cobFiltro").addEventListener("change",renderCob);
 
 if(session){
  $("content").style.display="block";
