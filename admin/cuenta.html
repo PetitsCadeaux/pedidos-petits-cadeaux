@@ -172,6 +172,8 @@ button{border:0;border-radius:15px;font:800 15px Inter,Arial,sans-serif;cursor:p
   <label>Monto adeudado<input id="saldoMonto" type="number" min="0" inputmode="decimal" placeholder="Ej. 15000"></label>
   <label>Fecha<input id="saldoFecha" type="date"></label>
   <label>Nota (opcional)<input id="saldoNota" placeholder="Ej. Deuda anterior a la app"></label>
+  <button type="button" class="btn-top" id="agregarSaldoBtn" style="width:100%;margin-top:6px">➕ Agregar a la lista</button>
+  <div id="saldoLista" style="margin:10px 0 0"></div>
   <button class="btn-main" id="guardarSaldoBtn">Guardar saldo anterior</button>
   <div id="saldoMsg"></div>
  </div>
@@ -478,31 +480,52 @@ async function borrarPago(id,nueva){
  }
 }
 
+let saldosPend=[];
+function renderSaldoLista(){
+ const tot=saldosPend.reduce((x,e)=>x+e.monto,0);
+ $("saldoLista").innerHTML=saldosPend.length
+  ?'<div style="font-weight:800;font-size:13px;color:var(--purple);margin-bottom:4px">A guardar ('+saldosPend.length+')</div>'
+   +saldosPend.map((e,i)=>`<div class="mini-row"><span>${e.fecha.split("-").reverse().join("/")}${e.nota?" · "+esc(e.nota):""}</span><span>${money(e.monto)} <button type="button" class="del-pago" onclick="quitarSaldoPend(${i})">✕</button></span></div>`).join("")
+   +'<div class="mini-row" style="font-weight:800"><span>Total</span><span>'+money(tot)+'</span></div>'
+  :"";
+ $("guardarSaldoBtn").textContent=saldosPend.length>1?"Guardar "+saldosPend.length+" saldos anteriores":"Guardar saldo anterior";
+}
+function quitarSaldoPend(i){saldosPend.splice(i,1);renderSaldoLista()}
+// Toma lo escrito en los campos y lo suma a la lista. Devuelve true si se agregó.
+function agregarSaldo(){
+ const monto=parseFloat($("saldoMonto").value),fecha=$("saldoFecha").value,nota=$("saldoNota").value.trim();
+ $("saldoMsg").innerHTML="";
+ if(!monto||monto<=0){$("saldoMsg").innerHTML='<div class="err">Ingresá un monto válido.</div>';return false}
+ if(!fecha){$("saldoMsg").innerHTML='<div class="err">Elegí una fecha.</div>';return false}
+ saldosPend.push({monto,fecha,nota:nota||null});
+ $("saldoMonto").value="";$("saldoNota").value="";
+ renderSaldoLista();$("saldoMonto").focus();
+ return true;
+}
 async function guardarSaldo(){
  const domicilio=$("saldoDomicilio").value;
- const monto=parseFloat($("saldoMonto").value);
- const fecha=$("saldoFecha").value;
- const nota=$("saldoNota").value.trim();
  $("saldoMsg").innerHTML="";
  if(!domicilio)return $("saldoMsg").innerHTML='<div class="err">Elegí un cliente.</div>';
- if(!monto||monto<=0)return $("saldoMsg").innerHTML='<div class="err">Ingresá un monto válido.</div>';
- if(!fecha)return $("saldoMsg").innerHTML='<div class="err">Elegí una fecha.</div>';
-
+ // si quedó un monto escrito sin tocar "Agregar", se suma también
+ if($("saldoMonto").value.trim()&&!agregarSaldo())return;
+ if(!saldosPend.length)return $("saldoMsg").innerHTML='<div class="err">Ingresá un monto y tocá «Agregar».</div>';
  $("guardarSaldoBtn").disabled=true;$("guardarSaldoBtn").textContent="Guardando...";
  try{
-  await apiFetch("/rest/v1/saldos_iniciales",{
+  const r=await apiFetch("/rest/v1/saldos_iniciales",{
    method:"POST",
    headers:{"Prefer":"return=minimal"},
-   body:JSON.stringify({domicilio,monto,fecha,nota:nota||null})
+   body:JSON.stringify(saldosPend.map(e=>({domicilio,monto:e.monto,fecha:e.fecha,nota:e.nota})))
   });
-  $("saldoMsg").innerHTML='<div class="ok">✅ Saldo anterior cargado.</div>';
-  $("saldoMonto").value="";$("saldoNota").value="";
+  if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.message||"No se pudo guardar")}
+  const n=saldosPend.length;
+  $("saldoMsg").innerHTML='<div class="ok">✅ '+(n===1?"Saldo anterior cargado.":n+" saldos anteriores cargados.")+'</div>';
+  saldosPend=[];renderSaldoLista();
   await cargarTodo();
   setTimeout(cerrarModales,900);
  }catch(e){
   $("saldoMsg").innerHTML='<div class="err">❌ '+(e.message||"No se pudo guardar")+'</div>';
  }
- $("guardarSaldoBtn").disabled=false;$("guardarSaldoBtn").textContent="Guardar saldo anterior";
+ $("guardarSaldoBtn").disabled=false;renderSaldoLista();
 }
 
 async function borrarSaldo(id){
@@ -614,12 +637,13 @@ $("unifManualBtn").addEventListener("click",()=>{
 });
 
 $("abrirCobranzaBtn").addEventListener("click",()=>abrirCobranza(null));
-$("abrirSaldoBtn").addEventListener("click",()=>{$("saldoMsg").innerHTML="";abrirModal("mSaldo")});
+$("abrirSaldoBtn").addEventListener("click",()=>{$("saldoMsg").innerHTML="";saldosPend=[];renderSaldoLista();abrirModal("mSaldo")});
 document.querySelectorAll(".modal-bg").forEach(m=>m.addEventListener("click",e=>{if(e.target===m||e.target.hasAttribute("data-close"))cerrarModales()}));
 document.addEventListener("keydown",e=>{if(e.key==="Escape")cerrarModales()});
 document.querySelectorAll("#saldoFilters .chip").forEach(b=>b.addEventListener("click",()=>{filtroSaldo=b.dataset.f;Pag.reset("cuenta");document.querySelectorAll("#saldoFilters .chip").forEach(x=>x.classList.toggle("active",x===b));renderClients()}));
 $("guardarPagoBtn").addEventListener("click",guardarPago);
 $("guardarSaldoBtn").addEventListener("click",guardarSaldo);
+$("agregarSaldoBtn").addEventListener("click",agregarSaldo);
 $("searchClients").addEventListener("input",()=>{Pag.reset("cuenta");renderClients()});
 $("exportExcelBtn").addEventListener("click",exportarExcel);
 $("pagoFecha").value=new Date().toISOString().slice(0,10);
