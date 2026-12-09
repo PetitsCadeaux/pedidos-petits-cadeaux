@@ -321,7 +321,8 @@ function renderClients(){
    {
     const cobr=pedidoCobrado(o),falta=faltaCobrar(o),parcial=!cobr&&(Number(o.cobrado_monto)||0)>0.005;
     const est=o.total==null?"":cobr?'<span class="badge-c cob">Cobrado</span>':parcial?'<span class="badge-c parcial">Cobrado parcial · falta '+money(falta)+'</span>':o.cobro==="Transf. pendiente"?'<span class="badge-c pend" style="background:#eef3ff;color:#1a56b0;border:1px dashed #6f95d8">Por cobrar · Transferencia'+(o.cobro_fecha?' · pagará el '+new Date(o.cobro_fecha).toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit",timeZone:"America/Argentina/Buenos_Aires"}):"")+'</span>':o.cobro==="Demorado"?'<span class="badge-c pend" style="background:#fde8e8;color:#a13030">Demorado</span>':'<span class="badge-c pend">Por cobrar</span>';
-    return `<div class="mini-row"><span>${fmtFechaCorta(o.created_at)} · ${esc(o.comercio||"-")} ${est}</span><span>${o.total==null?"A confirmar":money(o.total)}</span></div>`;
+    const rem=o.remito_nro?` · <b style="color:#654273">Remito ${String(o.remito_pto_vta||1).padStart(4,"0")}-${String(o.remito_nro).padStart(8,"0")}</b>`:(o.factura_cae?` · <b style="color:#654273">Fact. ${String(o.factura_pto_vta||0).padStart(4,"0")}-${String(o.factura_nro||0).padStart(8,"0")}</b>`:"");
+    return `<div class="mini-row"><span>${fmtFechaCorta(o.created_at)} · ${esc(o.comercio||"-")}${rem} ${est}</span><span>${o.total==null?"A confirmar":money(o.total)}</span></div>`;
    }
   ).join("")||'<div class="mini-row"><span>Sin pedidos registrados</span></div>';
   const credito=creditoDe(c);
