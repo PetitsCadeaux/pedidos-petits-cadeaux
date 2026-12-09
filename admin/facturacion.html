@@ -56,6 +56,7 @@ tr.hl td{background:#fff8d9}
 td.num,th.num{text-align:right;white-space:nowrap}
 .tag{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:800;font-size:11.5px;white-space:nowrap}
 .tag.fac{background:#e6f7ee;color:#177a4d}.tag.rem{background:#fff1de;color:#a15b00}.tag.sin{background:#fde8e8;color:#a13030}.tag.nc{background:#ede6fb;color:#5a2f8a}
+tr.anul td{color:#9a9099;background:#f3f1f4}tr.anul s{text-decoration:line-through}.badge-anul{background:#e5e1e8;color:#6d6472;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:800;margin-left:4px}tr.anul .det-box{background:#efecf1}
 .det-box{background:#faf5fc;border-radius:12px;padding:10px 14px;margin:2px 0 8px}.det-item{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding:3px 0;border-bottom:1px dashed #eadcf0}.det-total{font-weight:800;text-align:right;margin-top:6px}tr.det-row td{border-top:0!important}
 .fpago{font:inherit;font-size:12px;padding:2px 4px;border:1px solid #d9cfe6;border-radius:6px;background:#fff;color:inherit}.fp-row{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .pay{padding:7px 9px;font-size:12.5px;font-weight:800;border-width:1.5px;margin:0;min-width:130px}
@@ -165,9 +166,45 @@ async function cargar(){
    // Orden por la fecha del remito (o factura / pedido si no tiene), no por número de pedido. Más nuevo arriba.
    const ka=info(a).fechaDoc||a.created_at||"",kb=info(b).fechaDoc||b.created_at||"";
    return kb<ka?-1:kb>ka?1:(b.id-a.id);
-  });render();
+  });
+  await cargarAnuladas();
+  render();
   if(verId){const el=document.querySelector('tr[data-id="'+verId+'"]');if(el)el.scrollIntoView({block:"center"})}
  }catch(e){$("tabla").innerHTML="";$("err").innerHTML='<div class="err">❌ '+esc(e.message)+'</div>'}
+}
+
+// ---- Comprobantes anulados (quedan en la lista, en gris y tachados) ----
+let anuladas=[];const anulMap={};
+async function cargarAnuladas(){
+ anuladas=[];Object.keys(anulMap).forEach(k=>delete anulMap[k]);
+ const h={apikey:SUPABASE_KEY,Authorization:"Bearer "+session.access_token};
+ const get=async p=>{try{const r=await fetch(SUPABASE_URL+"/rest/v1/"+p,{headers:h});const d=await r.json();return r.ok&&Array.isArray(d)?d:[]}catch(e){return[]}};
+ const [rs,fs]=await Promise.all([
+  get("remitos_anulados?select=id,pedido_id,comercio,remito_pto_vta,remito_nro,remito_en,remito_total,productos,motivo,anulado_por,anulado_en&order=anulado_en.desc&limit=1000"),
+  get("facturas_anuladas?select=id,pedido_id,comercio,factura_pto_vta,factura_nro,facturado_en,factura_total,productos,nc_pto_vta,nc_nro,motivo,anulado_por,anulado_en&order=anulado_en.desc&limit=1000")
+ ]);
+ rs.forEach(x=>anuladas.push({_anul:true,key:"r"+x.id,tipo:"remito",pedido_id:x.pedido_id,comercio:x.comercio,nro:fmtNro(x.remito_pto_vta||1,x.remito_nro),fecha:x.remito_en||x.anulado_en,total:x.remito_total,motivo:x.motivo,anulado_en:x.anulado_en,anulado_por:x.anulado_por,productos:x.productos}));
+ fs.forEach(x=>anuladas.push({_anul:true,key:"f"+x.id,tipo:"factura",pedido_id:x.pedido_id,comercio:x.comercio,nro:fmtNro(x.factura_pto_vta,x.factura_nro),nc:x.nc_nro?fmtNro(x.nc_pto_vta,x.nc_nro):null,fecha:x.facturado_en||x.anulado_en,total:x.factura_total,motivo:x.motivo,anulado_en:x.anulado_en,anulado_por:x.anulado_por,productos:x.productos}));
+ anuladas.forEach(a=>anulMap[a.key]=a);
+}
+function filtrarAnuladas(){
+ const desde=$("desde").value,hasta=$("hasta").value,t=$("fTexto").value.trim().toLowerCase(),tipo=$("fTipo").value;
+ return anuladas.filter(a=>{
+  const f=fechaAR(a.fecha);
+  if(verId&&a.pedido_id===verId)return true;
+  if(desde&&f<desde)return false;
+  if(hasta&&f>hasta)return false;
+  if(tipo==="factura"&&a.tipo!=="factura")return false;
+  if(tipo==="remito"&&a.tipo!=="remito")return false;
+  if(t&&!((a.comercio||"")+" "+a.nro+" "+(a.nc||"")+" #"+a.pedido_id).toLowerCase().includes(t))return false;
+  return true;
+ }).sort((a,b)=>a.fecha<b.fecha?1:a.fecha>b.fecha?-1:0);
+}
+function anulRow(a){
+ const ab=abiertos.has(a.key);
+ const tipoTxt=a.tipo==="factura"?"Factura C":"Remito";
+ const det=ab?`<tr class="det-row anul"><td></td><td colspan="6"><div class="det-box" id="det${a.key}">Cargando detalle...</div></td></tr>`:"";
+ return `<tr class="anul"><td></td><td>${fmtD(fechaAR(a.fecha))}</td><td><s>${tipoTxt} ${a.nro}</s> <span class="badge-anul">ANULADO</span>${a.nc?`<div class="muted">Nota de crédito ${a.nc}</div>`:""}</td><td><s>${esc(a.comercio||"Sin nombre")}</s><div class="muted"><a href="admin.html?pedido=${a.pedido_id}" target="_blank" title="Abrir este pedido en el Panel de Pedidos" style="font-weight:700">Pedido #${a.pedido_id}</a></div></td><td class="num"><s>${a.total!=null?money(a.total):"-"}</s></td><td class="muted">Anulado el ${fmtD(fechaAR(a.anulado_en))}<br>Motivo: ${esc(a.motivo||"-")}</td><td><button class="chip" onclick="toggleDetalle('${a.key}')">${ab?"▴ Detalle":"▾ Detalle"}</button></td></tr>`+det;
 }
 
 function filtrarBase(){
@@ -190,6 +227,7 @@ function filtrarBase(){
 
 function render(){
  const base=filtrarBase();
+ const anulF=filtrarAnuladas();
  const porFact=base.filter(o=>!info(o).doc);
  const fact=base.filter(o=>info(o).doc&&!info(o).nc);
  const porCobrar=fact.filter(o=>!info(o).cobrado);
@@ -199,9 +237,10 @@ function render(){
   ["porfacturar","Por facturar",porFact],["facturados","Facturado",fact],["porcobrar","Por cobrar",porCobrar],["cobrados","Cobrado",cobrados]
  ];
  $("stats").innerHTML=cards.map(c=>`<div class="stat ${tab===c[0]?"on":""}" data-tab="${c[0]}"><div class="stat-label">${c[1]}</div><div class="stat-value">${money(sum(c[2]))}</div><div class="stat-sub">${c[2].length} ${c[2].length===1?"pedido":"pedidos"}</div></div>`).join("");
- $("tabs").innerHTML=[["porfacturar","Por facturar"],["facturados","Facturados"],["porcobrar","Por cobrar"],["cobrados","Cobrados"],["todos","Todos"]].map(t=>`<button class="chip ${tab===t[0]?"active":""}" data-tab="${t[0]}">${t[1]}</button>`).join("");
+ $("tabs").innerHTML=[["porfacturar","Por facturar"],["facturados","Facturados"],["porcobrar","Por cobrar"],["cobrados","Cobrados"],["anulados","Anulados ("+anulF.length+")"],["todos","Todos"]].map(t=>`<button class="chip ${tab===t[0]?"active":""}" data-tab="${t[0]}">${t[1]}</button>`).join("");
  document.querySelectorAll("[data-tab]").forEach(el=>el.addEventListener("click",()=>{tab=el.dataset.tab;pagina=1;render()}));
- const lista={porfacturar:porFact,facturados:fact,porcobrar:porCobrar,cobrados:cobrados,todos:base}[tab];
+ const keyOf=o=>o._anul?(o.fecha||""):(info(o).fechaDoc||o.created_at||"");
+ const lista={porfacturar:porFact,facturados:fact,porcobrar:porCobrar,cobrados:cobrados,anulados:anulF,todos:base.concat(anulF).sort((a,b)=>keyOf(b)<keyOf(a)?-1:keyOf(b)>keyOf(a)?1:0)}[tab];
  if(!lista.length){$("tabla").innerHTML='<div class="empty">No hay pedidos en esta vista.</div>';return}
  const totalPag=Math.max(1,Math.ceil(lista.length/porPag));
  if(pagina>totalPag)pagina=totalPag;
@@ -209,6 +248,7 @@ function render(){
  const pager=totalPag<=1?"":`<div style="display:flex;justify-content:center;align-items:center;gap:14px;padding:14px 0 4px"><button class="chip" ${pagina<=1?"disabled":""} onclick="irPag(${pagina-1})">‹ Anterior</button><span class="muted">Página ${pagina} de ${totalPag} · ${lista.length} pedidos</span><button class="chip" ${pagina>=totalPag?"disabled":""} onclick="irPag(${pagina+1})">Siguiente ›</button></div>`;
  $("tabla").innerHTML='<table><thead><tr><th><input type="checkbox" id="chkAll" style="margin:0"></th><th>Fecha</th><th>Comprobante</th><th>Cliente</th><th class="num">Total</th><th>Cobranza</th><th></th></tr></thead><tbody>'
   +visibles.map(o=>{
+   if(o._anul)return anulRow(o);
    const i=info(o);
    const fecha=fmtD(fechaAR(i.fechaDoc||o.created_at));
    const cob=i.doc?`<select class="pay ${pgClase(i.pago)}" data-id="${o.id}">${PAGOS.map(p=>`<option value="${p}" ${p===i.pago?"selected":""}>${p==="Pendiente"?"Por cobrar":(p===TP?"Por cobrar · Transferencia":(p==="Demorado"?"Demorado":"Cobrado · "+p))}</option>`).join("")}</select>`+((i.cobrado||i.pago===TP)?'<div class="muted fp-row">'+(i.cobrado?"Cobrado el":"Pagará el")+' <input type="date" class="fpago" data-id="'+o.id+'" value="'+fechaAR(o.cobro_fecha)+'"></div>':'<div class="muted">Cliente eligió: '+esc(o.estado_pago||"-")+'</div>'):'<span class="muted">—</span>';
@@ -219,7 +259,7 @@ function render(){
    const detRow=abiertos.has(o.id)?`<tr class="det-row"><td></td><td colspan="6"><div class="det-box" id="det${o.id}">Cargando detalle...</div></td></tr>`:"";
    return `<tr data-id="${o.id}" class="${o.id===verId?"hl":""}"><td><input type="checkbox" class="chk" value="${o.id}" ${i.doc?"":"disabled title=\"Primero facturá el pedido\""} style="margin:0"></td><td>${fecha}</td><td>${nroDoc(o)}</td><td>${esc(o.comercio||"Sin nombre")}<div class="muted"><a href="admin.html?pedido=${o.id}" target="_blank" title="Abrir este pedido en el Panel de Pedidos" style="color:var(--purple,#542477);font-weight:700">Pedido #${o.id}</a></div></td><td class="num"><b>${money(o.total)}</b></td><td>${cob}</td><td>${acc}</td></tr>`+detRow;
   }).join("")+'</tbody></table>'+pager;
- $("chkAll").addEventListener("change",e=>document.querySelectorAll(".chk:not(:disabled)").forEach(c=>c.checked=e.target.checked));
+ if($("chkAll"))$("chkAll").addEventListener("change",e=>document.querySelectorAll(".chk:not(:disabled)").forEach(c=>c.checked=e.target.checked));
  document.querySelectorAll("select.pay").forEach(s=>s.addEventListener("change",()=>cambiarPago(Number(s.dataset.id),s)));
  document.querySelectorAll("input.fpago").forEach(inp=>inp.addEventListener("change",()=>cambiarFechaPago(Number(inp.dataset.id),inp)));
  [...abiertos].forEach(cargarDetalle);
@@ -230,6 +270,18 @@ const abiertos=new Set(),detCache={};
 function toggleDetalle(id){if(abiertos.has(id))abiertos.delete(id);else abiertos.add(id);render()}
 async function cargarDetalle(id){
  const box=$("det"+id);if(!box)return;
+ if(typeof id==="string"){
+  const a=anulMap[id];if(!a){box.textContent="Sin detalle";return}
+  const items=(a.productos||[]).map(it=>{
+   const bonif=it.bonif_pct?` <span style="color:#177a4d;font-weight:800">(-${it.bonif_pct}%)</span>`:"";
+   const calc=it.precio_unitario!=null?`${money(it.precio_unitario)} c/u &nbsp;<b>${money(it.cantidad*it.precio_unitario*(1-(it.bonif_pct||0)/100))}</b>`:"<b>a confirmar</b>";
+   return `<div class="det-item"><span>${it.cantidad} × ${esc(it.producto)}${bonif}</span><span>${calc}</span></div>`;
+  }).join("")||'<div class="muted">Sin productos guardados</div>';
+  box.innerHTML=items+(a.total!=null?`<div class="det-total">Total: ${money(a.total)}</div>`:"")
+   +`<div class="muted" style="margin-top:6px">Viene del <a href="admin.html?pedido=${a.pedido_id}" target="_blank" style="font-weight:700">Pedido #${a.pedido_id}</a> · anulado el ${fmtD(fechaAR(a.anulado_en))}${a.anulado_por?" por "+esc(a.anulado_por):""}</div>`
+   +`<div class="muted">Motivo: ${esc(a.motivo||"-")}</div>`;
+  return;
+ }
  try{
   if(!detCache[id]){
    const r=await fetch(SUPABASE_URL+"/rest/v1/pedidos_distribuidora?id=eq."+id+"&select=productos,domicilio,observaciones,dia_entrega,fecha_entrega,total,whatsapp,estado_pago",{headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+session.access_token}});
