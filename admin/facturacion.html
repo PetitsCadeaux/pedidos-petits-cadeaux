@@ -173,7 +173,7 @@ function filtrarBase(){
  const desde=$("desde").value,hasta=$("hasta").value,t=$("fTexto").value.trim().toLowerCase(),tipo=$("fTipo").value;
  return datos.filter(o=>{
   const i=info(o);
-  const f=(i.fechaDoc||o.created_at||"").slice(0,10);
+  const f=fechaAR(i.fechaDoc||o.created_at);
   if(verId&&o.id===verId)return true;
   if(desde&&f<desde)return false;
   if(hasta&&f>hasta)return false;
@@ -209,7 +209,7 @@ function render(){
  $("tabla").innerHTML='<table><thead><tr><th><input type="checkbox" id="chkAll" style="margin:0"></th><th>Fecha</th><th>Comprobante</th><th>Cliente</th><th class="num">Total</th><th>Cobranza</th><th></th></tr></thead><tbody>'
   +visibles.map(o=>{
    const i=info(o);
-   const fecha=fmtD(i.fechaDoc||o.created_at);
+   const fecha=fmtD(fechaAR(i.fechaDoc||o.created_at));
    const cob=i.doc?`<select class="pay ${pgClase(i.pago)}" data-id="${o.id}">${PAGOS.map(p=>`<option value="${p}" ${p===i.pago?"selected":""}>${p==="Pendiente"?"Por cobrar":(p===TP?"Por cobrar · Transferencia":(p==="Demorado"?"Demorado":"Cobrado · "+p))}</option>`).join("")}</select>`+((i.cobrado||i.pago===TP)?'<div class="muted fp-row">'+(i.cobrado?"Cobrado el":"Pagará el")+' <input type="date" class="fpago" data-id="'+o.id+'" value="'+fechaAR(o.cobro_fecha)+'"></div>':'<div class="muted">Cliente eligió: '+esc(o.estado_pago||"-")+'</div>'):'<span class="muted">—</span>';
    const acc=i.doc
     ?`<button class="chip" onclick="window.open('comprobante.html?ids=${o.id}','_blank')">🖨️ Ver / imprimir</button> <button class="chip" title="Avisar al cliente por WhatsApp" onclick="avisarWA(${o.id})">💬</button>`+(i.remito&&!i.factura?` <button class="btn-red" onclick="location.href='comprobante.html?ids=${o.id}'" title="Emitir la Factura C de este remito">🧾 Facturar (ARCA)</button>`:"")
