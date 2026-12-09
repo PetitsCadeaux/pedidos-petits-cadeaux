@@ -61,6 +61,11 @@ button{border:0;border-radius:15px;font:800 15px Inter,Arial,sans-serif;cursor:p
 .modal-bg.open{display:flex}
 .modal-bg .card{width:100%;max-width:480px!important;max-height:92vh;overflow:auto;margin:0!important;position:relative}
 #mCobranza .card{max-width:min(1150px,96vw)!important;padding:20px 24px}
+#mSaldo .card{max-width:min(820px,96vw)!important;padding:22px 26px}
+.saldo-fila{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.saldo-fila label{margin-top:11px;flex:1 1 150px}
+.saldo-fila label.sf-nota{flex:2 1 220px}
+.saldo-fila .btn-top{flex:0 0 auto;margin-bottom:0;white-space:nowrap}
 .cob-grid{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:26px;align-items:start}
 .cob-right{background:#fbf7fc;border:1px solid #eadcef;border-radius:16px;padding:12px 16px;max-height:68vh;overflow:auto;min-height:200px}
 .cob-right .op-line{grid-template-columns:1fr 150px;padding:11px 0;font-size:14px}
@@ -169,10 +174,12 @@ button{border:0;border-radius:15px;font:800 15px Inter,Arial,sans-serif;cursor:p
   <label>Cliente (domicilio)
    <select id="saldoDomicilio"><option value="">Seleccionar domicilio...</option></select>
   </label>
-  <label>Monto adeudado<input id="saldoMonto" type="number" min="0" inputmode="decimal" placeholder="Ej. 15000"></label>
-  <label>Fecha<input id="saldoFecha" type="date"></label>
-  <label>Nota (opcional)<input id="saldoNota" placeholder="Ej. Deuda anterior a la app"></label>
-  <button type="button" class="btn-top" id="agregarSaldoBtn" style="width:100%;margin-top:6px">➕ Agregar a la lista</button>
+  <div class="saldo-fila">
+   <label>Monto adeudado<input id="saldoMonto" type="number" min="0" inputmode="decimal" placeholder="Ej. 15000"></label>
+   <label>Fecha<input id="saldoFecha" type="date"></label>
+   <label class="sf-nota">Nota (opcional)<input id="saldoNota" placeholder="Ej. Deuda anterior a la app"></label>
+   <button type="button" class="btn-top" id="agregarSaldoBtn">➕ Agregar</button>
+  </div>
   <div id="saldoLista" style="margin:10px 0 0"></div>
   <button class="btn-main" id="guardarSaldoBtn">Guardar saldo anterior</button>
   <div id="saldoMsg"></div>
