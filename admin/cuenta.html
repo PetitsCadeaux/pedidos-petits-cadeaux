@@ -197,6 +197,7 @@ button{border:0;border-radius:15px;font:800 15px Inter,Arial,sans-serif;cursor:p
 <script>
 const SUPABASE_URL="https://stkfdzqwcnzievrmivaj.supabase.co";
 const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN0a2ZkenF3Y256aWV2cm1pdmFqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg4ODM4MzIsImV4cCI6MjEwNDQ1OTgzMn0.rMlhM8TBZhtwroF3lOwRBB8LOyRplPgZQnsUWtjptsM";
+const fechaAR=iso=>iso?new Date(iso).toLocaleDateString("en-CA",{timeZone:"America/Argentina/Buenos_Aires"}):"";
 const $=id=>document.getElementById(id);
 const money=n=>new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:0}).format(n||0);
 const normDom=d=>(d||"").trim().toLowerCase().replace(/\s+/g," ");
@@ -317,14 +318,22 @@ function renderClients(){
  $("clientsList").innerHTML=pagina.map(c=>{
   const saldado=c.saldo<=0;
   const open=openKey===c.key;
-  const pedidosHtml=c.pedidos.slice().sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).map(o=>
+  const fe=o=>o.fecha_entrega||fechaAR(o.created_at);
+  const fmtFE=k=>{const[y,m,d]=k.split("-");return d+"/"+m+"/"+y};
+  const filaPedido=o=>
    {
     const cobr=pedidoCobrado(o),falta=faltaCobrar(o),parcial=!cobr&&(Number(o.cobrado_monto)||0)>0.005;
     const est=o.total==null?"":cobr?'<span class="badge-c cob">Cobrado</span>':parcial?'<span class="badge-c parcial">Cobrado parcial · falta '+money(falta)+'</span>':o.cobro==="Transf. pendiente"?'<span class="badge-c pend" style="background:#eef3ff;color:#1a56b0;border:1px dashed #6f95d8">Por cobrar · Transferencia'+(o.cobro_fecha?' · pagará el '+new Date(o.cobro_fecha).toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit",timeZone:"America/Argentina/Buenos_Aires"}):"")+'</span>':o.cobro==="Demorado"?'<span class="badge-c pend" style="background:#fde8e8;color:#a13030">Demorado</span>':'<span class="badge-c pend">Por cobrar</span>';
     const rem=o.remito_nro?` · <b style="color:#654273">Remito ${String(o.remito_pto_vta||1).padStart(4,"0")}-${String(o.remito_nro).padStart(8,"0")}</b>`:(o.factura_cae?` · <b style="color:#654273">Fact. ${String(o.factura_pto_vta||0).padStart(4,"0")}-${String(o.factura_nro||0).padStart(8,"0")}</b>`:"");
-    return `<div class="mini-row"><span>${fmtFechaCorta(o.created_at)} · ${esc(o.comercio||"-")}${rem} ${est}</span><span>${o.total==null?"A confirmar":money(o.total)}</span></div>`;
+    return `<div class="mini-row"><span>Pedido ${fmtFechaCorta(o.created_at)} · ${esc(o.comercio||"-")}${rem} ${est}</span><span>${o.total==null?"A confirmar":money(o.total)}</span></div>`;
    }
-  ).join("")||'<div class="mini-row"><span>Sin pedidos registrados</span></div>';
+  ;
+  const gruposFE={};c.pedidos.forEach(o=>(gruposFE[fe(o)]=gruposFE[fe(o)]||[]).push(o));
+  const pedidosHtml=Object.keys(gruposFE).sort().reverse().map(k=>{
+   const L=gruposFE[k].slice().sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+   const debe=L.reduce((a,o)=>a+(o.total==null||pedidoCobrado(o)?0:faltaCobrar(o)),0);
+   return `<div class="mini-row" style="background:#faf5fc;border-radius:10px;margin-top:6px;font-weight:800"><span>🚚 Entrega ${fmtFE(k)} · ${L.length} pedido${L.length===1?"":"s"}</span><span>${debe>0.005?"Debe "+money(debe):'<span style="color:#177a4d">Saldado ✓</span>'}</span></div>`+L.map(filaPedido).join("");
+  }).join("")||'<div class="mini-row"><span>Sin pedidos registrados</span></div>';
   const credito=creditoDe(c);
   const pagosHtml=(credito>0.005?`<div class="mini-row" style="color:#177a4d;font-weight:700"><span>Saldo a favor disponible (se usa en la próxima cobranza)</span><span>${money(credito)}</span></div>`:"")+c.pagos.slice().sort((a,b)=>new Date(b.fecha)-new Date(a.fecha)||b.id-a.id).map(p=>{
    const imp=links.filter(l=>l.pago_id===p.id).length;
