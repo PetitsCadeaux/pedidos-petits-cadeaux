@@ -426,6 +426,16 @@ async function cargarPedidos(){
   render();
   const qf=new URLSearchParams(location.search).get("facturar");
   if(qf){history.replaceState(null,"",location.pathname);abrirFacturar(Number(qf))}
+  const qp=Number(new URLSearchParams(location.search).get("pedido"));
+  if(qp){
+   history.replaceState(null,"",location.pathname);
+   statusFilter="Todos";canalFilter="Todos";
+   $("filtroDesde").value="";$("filtroHasta").value="";
+   $("searchOrders").value="#"+qp;
+   expandidos.add(qp);paginaActual=1;render();
+   const chk=document.querySelector('.order-check[data-id="'+qp+'"]');
+   if(chk)chk.closest("div.o-chk")?.parentElement?.scrollIntoView({block:"center"});
+  }
  }catch(e){
   $("ordersList").innerHTML='<div class="err">❌ '+(e.message||"Error al cargar pedidos")+'</div>';
  }
@@ -757,7 +767,7 @@ function render(){
    return est===statusFilter;
   })
   .filter(o=>canalFilter==="Todos"||canalDe(o)===canalFilter)
-  .filter(o=>!term||(o.comercio||"").toLowerCase().includes(term))
+  .filter(o=>!term||(o.comercio||"").toLowerCase().includes(term)||String(o.id)===term.replace(/^#/,""))
   .filter(o=>{
    if(!desde&&!hasta)return true;
    const f=$("fechaTipo").value==="entrega"?(o.fecha_entrega||null):(o.created_at?o.created_at.slice(0,10):null);
