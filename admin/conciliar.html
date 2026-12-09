@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#35265f">
+<title>Conciliar reparto - Petits Cadeaux</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+:root{--purple:#542477;--lilac:#a66ac7;--ink:#392541;--muted:#76657d;--line:#eaddea}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font-family:Inter,Arial,sans-serif;background:radial-gradient(circle at 10% 0%,#fff 0,transparent 30%),linear-gradient(180deg,#f8edf4,#fffafe 42%,#f8f0fa);min-height:100vh}
+header{padding:16px;text-align:center;background:linear-gradient(180deg,#fff7fb,#f8eaf4);color:var(--purple);border-bottom:1px solid #ead9e8;box-shadow:0 7px 24px rgba(84,36,119,.08)}
+header h1{margin:0;font-family:"Cormorant Garamond",Georgia,serif;font-size:clamp(22px,6vw,32px);font-weight:700}
+main{max-width:min(1250px,97vw);margin:auto;padding:18px 14px 90px}
+.card{background:rgba(255,255,255,.96);border:1px solid var(--line);border-radius:22px;padding:19px;margin-bottom:14px;box-shadow:0 10px 30px rgba(84,36,119,.08)}
+label{display:block;color:#5f4d68;font-size:13px;font-weight:800}
+input,select{padding:11px 12px;margin-top:6px;border:1px solid #ddcfe1;border-radius:14px;background:#fff;color:var(--ink);font:500 15px Inter,Arial,sans-serif;outline:none}
+button{border:0;border-radius:14px;font:800 14px Inter,Arial,sans-serif;cursor:pointer}
+.btn-main{padding:13px 20px;background:linear-gradient(135deg,#995ac2,#71369e);color:#fff;box-shadow:0 8px 20px rgba(113,54,158,.22)}
+.btn-main:disabled{opacity:.55;cursor:default}
+.btn-sec{padding:11px 15px;background:#fff;border:1px solid #ddcde4;color:#654273}
+.filtros{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.muted{color:var(--muted);font-size:12.5px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:11.5px;color:var(--muted);text-transform:uppercase;border-bottom:2px solid var(--purple);padding:8px 6px;white-space:nowrap}
+td{padding:9px 6px;border-bottom:1px solid #f0e5f0;vertical-align:middle;font-size:14px}
+th.num,td.num{text-align:right;white-space:nowrap}
+tr.hecho td{background:#f4faf6}
+tr.dif td{background:#fff6dc}
+.res{display:flex;gap:5px;flex-wrap:wrap}
+.res button{padding:7px 10px;font-size:12.5px;background:#fff;border:1.5px solid #ddcde4;color:#654273;border-radius:12px}
+.res button.on.ef{background:#e6f7ee;border-color:#6cc79a;color:#177a4d}
+.res button.on.tr{background:#eef3ff;border-color:#6f95d8;color:#1a56b0}
+.res button.on.no{background:#fde8e8;border-color:#e59a9a;color:#a13030}
+.montoin{width:105px;text-align:right;margin:0;padding:8px 9px;font-size:14px}
+.chip{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:800}
+.chip.ef{background:#e6f7ee;color:#177a4d}.chip.tr{background:#eef3ff;color:#1a56b0}.chip.pe{background:#fff1de;color:#a15b00}
+.resumen{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:6px}
+.rbox{background:#faf5fc;border-radius:14px;padding:11px 13px}
+.rbox b{display:block;font-size:20px;font-family:"Cormorant Garamond",Georgia,serif;color:var(--purple)}
+.ok{background:#e6f7ee;color:#177a4d;border:1px solid #a9e3c4;padding:12px 14px;border-radius:14px;margin-top:12px;font-weight:600;font-size:14px}
+.err{background:#fff0f1;color:#9b3040;border:1px solid #f2ccd2;padding:12px 14px;border-radius:14px;margin-top:12px;font-weight:600;font-size:14px}
+.sticky{position:sticky;bottom:0;background:rgba(255,250,254,.96);border-top:1px solid var(--line);padding:12px 14px;display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:0 -14px;backdrop-filter:blur(6px)}
+@media(max-width:760px){th.hide-m,td.hide-m{display:none}}
+</style>
+</head>
+<body>
+<header>
+ <h1>Conciliar reparto</h1>
+</header>
+<script src="menu.js"></script>
+
+<main>
+<div id="noSession" class="card" style="display:none;text-align:center">
+ <p>Tenés que iniciar sesión primero en el panel de pedidos.</p>
+ <a href="admin.html"><button class="btn-main">Ir a iniciar sesión</button></a>
+</div>
+
+<div id="content" style="display:none">
+ <div class="card">
+  <div class="filtros">
+   <label>Fecha de reparto<br><input type="date" id="fFecha"></label>
+   <label>Canal<br><select id="fCanal"><option value="">Todos</option><option value="comercio">Comercio</option><option value="mayorista">Mayorista</option><option value="tienda">Tienda</option><option value="regaleria">Regalería</option></select></label>
+   <button class="btn-sec" id="marcarEfBtn" title="Marca como «Pagó en efectivo» todos los que figuran en efectivo y todavía no están cobrados">💵 Marcar todos los de efectivo como pagados</button>
+  </div>
+  <p class="muted" style="margin:10px 0 0">Seguí la hoja del repartidor: en cada pedido marcá <b>Pagó efectivo</b>, <b>Transferirá</b> (queda «Por cobrar · Transferencia» hasta que verifiques el banco) o <b>No pagó</b> (no se toca). Si el monto cobrado es distinto al de la hoja, escribilo y el pedido queda marcado con la diferencia.</p>
+ </div>
+
+ <div class="card" id="tablaCard">
+  <div id="tabla"><div class="muted">Cargando...</div></div>
+ </div>
+
+ <div class="card">
+  <h2 style="margin:0 0 4px;font-family:'Cormorant Garamond',serif;color:var(--purple);font-size:24px">Efectivo del reparto</h2>
+  <div class="resumen" id="resumen"></div>
+  <div class="filtros" style="margin-top:12px">
+   <label>Efectivo que entregó el repartidor<br><input type="number" min="0" step="0.01" inputmode="decimal" id="entregado" placeholder="Ej. 207270" style="width:200px"></label>
+   <div id="difEntrega" style="font-weight:800;padding-bottom:10px"></div>
+  </div>
+ </div>
+ <div id="msg"></div>
+ <div class="sticky"><span class="muted" id="contador">Sin cambios para guardar</span><button class="btn-main" id="confirmarBtn" disabled>Confirmar conciliación</button></div>
+</div>
+</main>
+
+<script src="auditoria.js"></script>
+<script src="permisos.js"></script>
+<script>
+const SUPABASE_URL="https://stkfdzqwcnzievrmivaj.supabase.co";
+const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN0a2ZkenF3Y256aWV2cm1pdmFqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg4ODM4MzIsImV4cCI6MjEwNDQ1OTgzMn0.rMlhM8TBZhtwroF3lOwRBB8LOyRplPgZQnsUWtjptsM";
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=t=>String(t==null?"":t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const money=n=>n==null?"-":new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:0}).format(n);
+const r2=n=>Math.round((Number(n)+Number.EPSILON)*100)/100;
+const TP="Transf. pendiente";
+const session=JSON.parse(localStorage.getItem("admin_session")||"null");
+const fechaAR=iso=>iso?new Date(iso).toLocaleDateString("en-CA",{timeZone:"America/Argentina/Buenos_Aires"}):"";
+const fmtD=iso=>{if(!iso)return"-";const[y,m,d]=String(iso).slice(0,10).split("-");return d+"/"+m+"/"+y};
+const fmtNro=(pv,n)=>String(pv||0).padStart(4,"0")+"-"+String(n||0).padStart(8,"0");
+const cobradoYa=o=>["Efectivo","Transferencia","Mercado Pago"].includes(o.cobro)||(o.estado_pago==="Mercado Pago"&&!!o.pagado);
+const tieneDoc=o=>!!(o.remito_nro||o.factura_cae);
+let pedidos=[],marca={},montos={}; // marca[id]: "ef" | "tr" | "no" ; montos[id]: monto cobrado escrito
+
+async function api(path,opt={}){
+ const r=await fetch(SUPABASE_URL+path,{...opt,headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+session.access_token,"Content-Type":"application/json",...(opt.headers||{})}});
+ if(r.status===401){localStorage.removeItem("admin_session");location.href="admin.html";throw new Error("Sesión vencida")}
+ return r;
+}
+function canalDe(o){return o.canal||(o.manual?"comercio":"tienda")}
+
+async function cargar(){
+ $("tabla").innerHTML='<div class="muted">Cargando...</div>';$("msg").innerHTML="";
+ marca={};montos={};
+ const f=$("fFecha").value;
+ try{
+  const cols="id,comercio,domicilio,total,estado_pago,pagado,cobro,cobro_fecha,canal,manual,fecha_entrega,remito_nro,remito_pto_vta,remito_en,factura_cae,factura_pto_vta,factura_nro,facturado_en,anulado";
+  const r=await api("/rest/v1/pedidos_distribuidora?fecha_entrega=eq."+f+"&select="+cols+"&order=domicilio.asc");
+  const d=await r.json();
+  if(!r.ok)throw new Error(d.message||"Error al cargar");
+  pedidos=d.filter(o=>!o.anulado);
+  render();
+ }catch(e){$("tabla").innerHTML='<div class="err">❌ '+esc(e.message)+'</div>'}
+}
+function visibles(){const c=$("fCanal").value;return pedidos.filter(o=>!c||canalDe(o)===c)}
+const montoDe=o=>montos[o.id]!=null&&montos[o.id]!==""?Number(montos[o.id]):Number(o.total)||0;
+const difDe=o=>marca[o.id]==="ef"||marca[o.id]==="tr"?r2(montoDe(o)-(Number(o.total)||0)):0;
+const resultado=o=>marca[o.id]||(cobradoYa(o)?(o.cobro==="Efectivo"?"ef":"hecho"):(o.cobro===TP?"tr":""));
+
+function render(){
+ const v=visibles();
+ if(!v.length){$("tabla").innerHTML='<div class="muted">No hay pedidos con fecha de entrega '+fmtD($("fFecha").value)+'.</div>';resumen();return}
+ $("tabla").innerHTML='<table><thead><tr><th>Remito N°</th><th>Pedido / Dirección</th><th class="num">Importe</th><th class="hide-m">Modo de pago</th><th>Resultado</th><th class="num">Cobrado</th></tr></thead><tbody>'
+ +v.map(o=>{
+  const ya=cobradoYa(o),m=marca[o.id],dif=difDe(o);
+  const nro=o.remito_nro?fmtNro(o.remito_pto_vta||1,o.remito_nro):(o.factura_cae?"Fact. "+fmtNro(o.factura_pto_vta,o.factura_nro):"-");
+  const estado=ya
+   ?`<span class="chip ef">Cobrado · ${esc(o.cobro||"Mercado Pago")}${o.cobro_fecha?" · "+fmtD(fechaAR(o.cobro_fecha)):""}</span>`
+   :!tieneDoc(o)?'<span class="muted">Primero hacé el remito</span>'
+   :`<div class="res" data-id="${o.id}"><button class="ef ${m==="ef"?"on":""}" data-m="ef">💵 Pagó efectivo</button><button class="tr ${m==="tr"||(!m&&o.cobro===TP)?"on":""}" data-m="tr">🏦 Transferirá</button><button class="no ${m==="no"?"on":""}" data-m="no">✖ No pagó</button></div>`;
+  const campo=(!ya&&tieneDoc(o)&&(m==="ef"||m==="tr"))
+   ?`<input class="montoin" type="number" step="0.01" inputmode="decimal" data-id="${o.id}" value="${montos[o.id]!=null?montos[o.id]:(Number(o.total)||0)}">${dif?`<div class="muted" style="color:#a15b00;font-weight:800">Dif. ${dif>0?"+":""}${money(dif)}</div>`:""}`
+   :"";
+  return `<tr class="${ya?"hecho":(dif?"dif":"")}"><td style="white-space:nowrap">${nro}</td><td><b>${esc(o.comercio||"Sin nombre")}</b> <a href="admin.html?pedido=${o.id}" target="_blank" class="muted" style="font-weight:700">#${o.id}</a><div class="muted">${esc(o.domicilio||"")}</div></td><td class="num"><b>${money(o.total)}</b></td><td class="hide-m"><span class="chip ${o.estado_pago==="Efectivo"?"ef":o.estado_pago==="Transferencia"?"tr":"pe"}">${esc(o.estado_pago||"Pendiente")}</span></td><td>${estado}</td><td class="num">${campo}</td></tr>`;
+ }).join("")+'</tbody></table>';
+ document.querySelectorAll(".res").forEach(g=>g.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
+  const id=Number(g.dataset.id);
+  if(marca[id]===b.dataset.m)delete marca[id];else marca[id]=b.dataset.m;
+  render();
+ })));
+ document.querySelectorAll("input.montoin").forEach(i=>i.addEventListener("input",()=>{montos[i.dataset.id]=i.value;resumen(true)}));
+ document.querySelectorAll("input.montoin").forEach(i=>i.addEventListener("change",()=>setTimeout(render,0)));
+ resumen();
+}
+
+function resumen(soloNumeros){
+ const v=visibles();
+ // Efectivo esperado = lo ya cobrado en efectivo + lo que marcaste ahora como «Pagó efectivo»
+ let ef=0,nEf=0,tr=0,nTr=0,no=0,nNo=0,nDif=0,pend=0;
+ v.forEach(o=>{
+  const r=resultado(o);
+  if(r==="ef"){ef+=marca[o.id]==="ef"?montoDe(o):(Number(o.total)||0);nEf++}
+  else if(r==="tr"){tr+=montoDe(o);nTr++}
+  else if(r==="no"){no+=Number(o.total)||0;nNo++}
+  else if(tieneDoc(o)&&!cobradoYa(o)){pend+=Number(o.total)||0}
+  if(difDe(o))nDif++;
+ });
+ $("resumen").innerHTML=
+  `<div class="rbox"><span class="muted">Efectivo a recibir (${nEf})</span><b>${money(ef)}</b></div>`
+  +`<div class="rbox"><span class="muted">Transferencias por verificar (${nTr})</span><b>${money(tr)}</b></div>`
+  +`<div class="rbox"><span class="muted">No pagaron (${nNo})</span><b>${money(no)}</b></div>`
+  +`<div class="rbox"><span class="muted">Sin marcar</span><b>${money(pend)}</b></div>`
+  +(nDif?`<div class="rbox" style="background:#fff6dc"><span class="muted">Pedidos con diferencia</span><b>${nDif}</b></div>`:"");
+ window._efEsperado=ef;
+ const e=$("entregado").value;
+ if(e===""){$("difEntrega").textContent=""}
+ else{const d=r2(Number(e)-ef);$("difEntrega").innerHTML=d===0?'<span style="color:#177a4d">✅ Coincide con lo esperado</span>':`<span style="color:${d<0?"#a13030":"#a15b00"}">${d<0?"Faltan ":"Sobran "}${money(Math.abs(d))}</span>`}
+ const n=Object.keys(marca).filter(id=>marca[id]!=="no"||false).length+0;
+ const cambios=Object.keys(marca).length;
+ $("contador").textContent=cambios?cambios+" pedido"+(cambios===1?"":"s")+" marcado"+(cambios===1?"":"s"):"Sin cambios para guardar";
+ $("confirmarBtn").disabled=!cambios;
+}
+
+$("marcarEfBtn").addEventListener("click",()=>{
+ visibles().forEach(o=>{if(!cobradoYa(o)&&tieneDoc(o)&&o.estado_pago==="Efectivo"&&!marca[o.id])marca[o.id]="ef"});
+ render();
+});
+$("entregado").addEventListener("input",()=>resumen(true));
+$("fFecha").addEventListener("change",cargar);
+$("fCanal").addEventListener("change",render);
+
+$("confirmarBtn").addEventListener("click",async()=>{
+ const items=pedidos.filter(o=>marca[o.id]==="ef"||marca[o.id]==="tr");
+ const btn=$("confirmarBtn");btn.disabled=true;btn.textContent="Guardando...";
+ const fallos=[];let ok=0,difs=[];
+ for(const o of items){
+  try{
+   let cobro,fecha;
+   if(marca[o.id]==="ef"){
+    cobro="Efectivo";
+    // Por defecto la fecha del remito (o de la factura); se puede corregir después en Facturación.
+    fecha=o.remito_en||o.facturado_en||($("fFecha").value+"T12:00:00-03:00");
+   }else{cobro=TP;fecha=null}
+   const r=await api("/rest/v1/pedidos_distribuidora?id=eq."+o.id,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({cobro,cobro_fecha:fecha})});
+   if(!r.ok)throw new Error("No se pudo guardar");
+   const dif=difDe(o);
+   Audit.log(o.id,"Conciliación de reparto",(cobro==="Efectivo"?"Pagó en efectivo":"Transferirá (por verificar en el banco)")+" · hoja "+fmtD($("fFecha").value)+(dif?" · DIFERENCIA: cobrado "+money(montoDe(o))+" de "+money(o.total)+" ("+(dif>0?"+":"")+money(dif)+")":""));
+   if(dif)difs.push(`${o.comercio||"#"+o.id} (#${o.id}): cobrado ${money(montoDe(o))} de ${money(o.total)}`);
+   ok++;
+  }catch(e){fallos.push((o.comercio||"#"+o.id)+": "+e.message)}
+ }
+ // «No pagó»: no se toca el pedido, solo queda en el historial
+ pedidos.filter(o=>marca[o.id]==="no").forEach(o=>Audit.log(o.id,"Conciliación de reparto","No pagó en la entrega · hoja "+fmtD($("fFecha").value)));
+ const noPago=pedidos.filter(o=>marca[o.id]==="no").length;
+ const ent=$("entregado").value;
+ if(ent!==""){Audit.log(null,"Conciliación de reparto","Hoja "+fmtD($("fFecha").value)+": efectivo esperado "+money(window._efEsperado)+", entregado "+money(Number(ent))+" (dif. "+money(r2(Number(ent)-window._efEsperado))+")")}
+ btn.textContent="Confirmar conciliación";
+ let html="";
+ if(ok||noPago)html+=`<div class="ok">✅ ${ok} cobro${ok===1?"":"s"} registrado${ok===1?"":"s"}${noPago?" · "+noPago+" sin pago (quedan por cobrar)":""}.${difs.length?"<br><b>Con diferencia, para revisar:</b><br>"+difs.map(esc).join("<br>"):""}</div>`;
+ if(fallos.length)html+=`<div class="err">❌ No se pudieron guardar: ${fallos.map(esc).join("; ")}</div>`;
+ await cargar();
+ $("msg").innerHTML=html;
+});
+
+if(session){
+ $("content").style.display="block";
+ $("fFecha").value=fechaAR(new Date().toISOString());
+ cargar();
+}else{$("noSession").style.display="block"}
+</script>
+<footer style="text-align:center;font-size:11px;color:#999;padding:18px 10px 10px;opacity:.75">© 2026 Distribuidora Petits Cadeaux. Todos los derechos reservados.</footer>
+<script src="iconos.js"></script>
+</body>
+</html>
