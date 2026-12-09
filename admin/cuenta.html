@@ -297,7 +297,8 @@ function fmtFechaCorta(iso){
 
 function renderClients(){
  const term=($("searchClients").value||"").toLowerCase().trim();
- const visible=clients.filter(c=>(!term||c.domicilio.toLowerCase().includes(term)||c.comercios.some(s=>s.toLowerCase().includes(term)))&&(filtroSaldo==="todos"||(filtroSaldo==="debe"?c.saldo>0:c.saldo<=0)));
+ const sa=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""),tq=sa(term).replace(/^#/,"");
+ const visible=clients.filter(c=>(!tq||sa(c.domicilio).includes(tq)||c.comercios.some(s=>sa(s).includes(tq))||c.pedidos.some(o=>String(o.id)===tq))&&(filtroSaldo==="todos"||(filtroSaldo==="debe"?c.saldo>0:c.saldo<=0)));
 
  $("countLabel").textContent=visible.length+" "+(visible.length===1?"cliente":"clientes");
 
