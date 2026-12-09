@@ -71,8 +71,8 @@ begin
          remito_en = null,
          remito_total = null,
          estado = 'Pendiente',
-         estado_entrega = 'Pendiente',
-         fecha_entrega = null
+         estado_entrega = 'Pendiente'
+         -- fecha_entrega se conserva: así el pedido sigue ubicable por su fecha original
    where id = p_pedido;
 
   return query select v.remito_pto_vta, v.remito_nro;

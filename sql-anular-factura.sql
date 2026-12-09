@@ -85,7 +85,7 @@ begin
   -- Sin remito, el pedido vuelve a Pendiente (editable). Con remito, se mantiene su estado de entrega.
   if v.remito_nro is null then
     update pedidos_distribuidora
-       set estado = 'Pendiente', estado_entrega = 'Pendiente', fecha_entrega = null
+       set estado = 'Pendiente', estado_entrega = 'Pendiente' -- fecha_entrega se conserva
      where id = p_pedido;
   end if;
 end;

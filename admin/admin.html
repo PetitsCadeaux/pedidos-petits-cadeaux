@@ -969,7 +969,7 @@ async function confirmarAnularRemito(id,btn){
   if(!resp.ok)throw new Error((d&&d.message)||"error "+resp.status);
   (remitosAnulados[id]=remitosAnulados[id]||[]).push({pedido_id:id,remito_pto_vta:o.remito_pto_vta,remito_nro:o.remito_nro,motivo,anulado_en:new Date().toISOString()});
   o.remito_nro=null;o.remito_pto_vta=null;o.remito_en=null;o.remito_total=null;
-  o.estado="Pendiente";o.estado_entrega="Pendiente";o.fecha_entrega=null;
+  o.estado="Pendiente";o.estado_entrega="Pendiente";
   Audit.log(id,"Remito anulado","Remito "+nro+" · Motivo: "+motivo+" · El pedido vuelve a Pendiente");
   cerrarFac();render();avisoRapido("Remito "+nro+" anulado: el pedido vuelve a Pendiente");
  }catch(e){
@@ -1030,7 +1030,7 @@ async function confirmarAnularFactura(id,btn){
    const drf=await rf.json();if(Array.isArray(drf))facturasAnuladas[id]=drf;
   }catch(e){}
   ["factura_cae","factura_cae_vencimiento","factura_tipo","factura_pto_vta","factura_nro","factura_cuit_cliente","factura_cliente_razon_social","factura_cliente_domicilio","factura_cliente_condicion_iva","facturado_en","factura_total","nc_cae","nc_cae_vencimiento","nc_tipo","nc_pto_vta","nc_nro","nc_motivo","nc_facturada_en"].forEach(k=>{o[k]=null});
-  if(!d.con_remito){o.estado="Pendiente";o.estado_entrega="Pendiente";o.fecha_entrega=null}
+  if(!d.con_remito){o.estado="Pendiente";o.estado_entrega="Pendiente"}
   Audit.log(id,"Factura anulada (nota de crédito)","Factura C "+fNro+" anulada con Nota de Crédito C "+ncNro+" · CAE NC "+d.nc.cae+" · Motivo: "+motivo+(d.con_remito?" · Conserva su remito":" · El pedido vuelve a Pendiente"));
   cerrarFac();render();avisoRapido("Factura "+fNro+" anulada con nota de crédito "+ncNro+(d.con_remito?"":": el pedido vuelve a Pendiente"));
  }catch(e){
