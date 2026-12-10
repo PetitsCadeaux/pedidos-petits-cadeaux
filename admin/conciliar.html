@@ -214,7 +214,7 @@ $("confirmarBtn").addEventListener("click",async()=>{
     // Por defecto la fecha del remito (o de la factura); se puede corregir después en Facturación.
     fecha=o.remito_en||o.facturado_en||($("fFecha").value+"T12:00:00-03:00");
    }else{cobro=TP;fecha=null}
-   const r=await api("/rest/v1/pedidos_distribuidora?id=eq."+o.id,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({cobro,cobro_fecha:fecha})});
+   const r=await api("/rest/v1/pedidos_distribuidora?id=eq."+o.id,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({cobro,cobro_fecha:fecha,estado:"Tomado",estado_entrega:"Entregado"})});
    if(!r.ok)throw new Error("No se pudo guardar");
    const dif=difDe(o);
    Audit.log(o.id,"Conciliación de reparto",(cobro==="Efectivo"?"Pagó en efectivo":"Transferirá (por verificar en el banco)")+" · hoja "+fmtD($("fFecha").value)+(dif?" · DIFERENCIA: cobrado "+money(montoDe(o))+" de "+money(o.total)+" ("+(dif>0?"+":"")+money(dif)+")":""));
@@ -292,7 +292,7 @@ async function saldar(id,btn){
  if(!fd){$("cobMsg").innerHTML='<div class="err">Elegí la fecha de pago.</div>';return}
  btn.disabled=true;btn.textContent="...";
  try{
-  const r=await api("/rest/v1/pedidos_distribuidora?id=eq."+id,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({cobro:medio,cobro_fecha:fd+"T12:00:00-03:00"})});
+  const r=await api("/rest/v1/pedidos_distribuidora?id=eq."+id,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({cobro:medio,cobro_fecha:fd+"T12:00:00-03:00",...(medio==="Efectivo"?{estado:"Tomado",estado_entrega:"Entregado"}:{})})});
   if(!r.ok)throw new Error("No se pudo guardar");
   Audit.log(id,"Conciliación de reparto","Saldado · "+medio+" · "+fmtD(fd)+(compro[id]?" · con comprobante":" · sin comprobante registrado"));
   $("cobMsg").innerHTML='<div class="ok">✅ '+esc(o.comercio||"#"+id)+' (#'+id+') saldado por '+money(faltaDe(o))+' · '+esc(medio)+'. Ya figura cobrado en la Cuenta corriente.</div>';
