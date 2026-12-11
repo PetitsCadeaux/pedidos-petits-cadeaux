@@ -484,13 +484,19 @@ async function guardarPago(){
 async function borrarPago(id,nueva){
  if(!confirm(nueva?"¿Anular esta cobranza? Los pedidos que cubría vuelven a quedar por cobrar.":"¿Borrar esta cobranza?"))return;
  try{
-  if(nueva){
-   const r=await apiFetch("/rest/v1/rpc/anular_cobranza",{method:"POST",body:JSON.stringify({p_pago:id})});
-   if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.message||"error")}
-   try{if(window.Audit)Audit.log(null,"Cobranza de cliente anulada","Cobranza N° "+id)}catch(e){}
-  }else{
-   await apiFetch("/rest/v1/pagos_clientes?id=eq."+id,{method:"DELETE",headers:{"Prefer":"return=minimal"}});
+  // Nuevas y viejas pasan por la misma función (security definer): no depende de permisos de borrado.
+  const r=await apiFetch("/rest/v1/rpc/anular_cobranza",{method:"POST",body:JSON.stringify({p_pago:id})});
+  if(!r.ok){
+   const d=await r.json().catch(()=>({}));
+   const m=d.message||d.hint||("error "+r.status);
+   if(/function|schema cache|does not exist/i.test(m)){
+    // Respaldo si la función no está instalada: borrado directo, pero verificando que se haya borrado.
+    const r2=await apiFetch("/rest/v1/pagos_clientes?id=eq."+id,{method:"DELETE",headers:{"Prefer":"return=representation"}});
+    const d2=r2.ok?await r2.json().catch(()=>[]):[];
+    if(!r2.ok||!Array.isArray(d2)||!d2.length)throw new Error("No se pudo borrar (falta correr sql-cobranzas-clientes.sql en Supabase o no hay permiso).");
+   }else throw new Error(m);
   }
+  try{if(window.Audit)Audit.log(null,"Cobranza de cliente anulada","Cobranza N° "+id)}catch(e){}
   await cargarTodo();
  }catch(e){
   alert("No se pudo completar: "+(e.message||"error desconocido"));
