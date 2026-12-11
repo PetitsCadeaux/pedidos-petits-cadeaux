@@ -444,11 +444,11 @@ async function cargarPedidos(){
 async function cambiarEstadoPedido(id,select){
  const valor=select.value;
  select.disabled=true;
- const ahora=new Date().toISOString();
+ // OJO: la fecha de entrega (fecha_entrega) es la fecha programada del reparto: acá NUNCA se modifica.
  let body;
- if(valor==="Pendiente")body={estado:"Pendiente",estado_entrega:"Pendiente",fecha_entrega:null};
- else if(valor==="Tomado")body={estado:"Tomado",estado_entrega:"Pendiente",fecha_entrega:null};
- else body={estado:"Tomado",estado_entrega:"Entregado",fecha_entrega:ahora};
+ if(valor==="Pendiente")body={estado:"Pendiente",estado_entrega:"Pendiente"};
+ else if(valor==="Tomado")body={estado:"Tomado",estado_entrega:"Pendiente"};
+ else body={estado:"Tomado",estado_entrega:"Entregado"};
  try{
   await apiFetch("/rest/v1/pedidos_distribuidora?id=eq."+id,{
    method:"PATCH",
