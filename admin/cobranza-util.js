@@ -34,6 +34,14 @@ window.Cobr=(function(){
    .map(x=>{const m=Number(x.monto)||0,usa=Math.min(pagado,m);pagado=r2(pagado-usa);return {...x,pendiente:r2(m-usa)}})
    .filter(x=>x.pendiente>0.005);
  }
+ // Forma de pago acordada de un pedido pendiente (para el mensaje de deuda)
+ const acuerdoPago=o=>{
+  if(o.cobro==="Transf. pendiente"){const f=o.cobro_fecha?new Date(o.cobro_fecha).toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"America/Argentina/Buenos_Aires"}):"";return " · Acordó transferencia"+(f?" para el "+f:"")}
+  if(o.cobro==="Demorado")return " · Pago demorado";
+  return "";
+ };
+ // Nombre a mostrar de la nota de un saldo anterior
+ const notaSaldo=n=>String(n||"").replace(/^\s*cuaderno/i,"Remito manual").replace(/^\s*hoja de ruta(?!\s*manual)/i,"Hoja de ruta manual");
  // Pedidos del cliente con algo por cobrar, del más antiguo al más nuevo
  const pedidosPorCobrar=c=>c.pedidos.filter(o=>faltaCobrar(o)>0.005).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)||a.id-b.id);
  function waNumero(t){
