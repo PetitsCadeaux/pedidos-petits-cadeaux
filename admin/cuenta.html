@@ -367,6 +367,7 @@ function renderClients(){
     <h4 style="margin-top:12px">Cobranzas registradas</h4>
     ${pagosHtml}
     <button onclick="event.stopPropagation();window.open('estado-cuenta.html?domicilio=${encodeURIComponent(c.domicilio)}','_blank')" style="margin-top:12px;width:100%;padding:11px;background:linear-gradient(135deg,#542477,#7d45a9);color:#fff;border:0;border-radius:14px;font:800 13px Inter,Arial,sans-serif;cursor:pointer">📄 Estado de cuenta (para enviar / PDF)</button>
+    <button onclick="event.stopPropagation();window.open('estado-cuenta.html?vista=pagos&domicilio=${encodeURIComponent(c.domicilio)}','_blank')" style="margin-top:8px;width:100%;padding:11px;background:linear-gradient(135deg,#542477,#7d45a9);color:#fff;border:0;border-radius:14px;font:800 13px Inter,Arial,sans-serif;cursor:pointer">🧾 Detalle de pagos registrados (para enviar / PDF)</button>
    </div>
   </div>`;
  }).join("");
