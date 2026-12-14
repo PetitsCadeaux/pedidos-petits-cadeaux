@@ -140,7 +140,7 @@ async function cargar(){
  ]);
  const ncApl=await get("nc_aplicaciones?select=factura_id,monto&limit=5000",true);
  let [pagosC,saldosC,unifC]=await Promise.all([
-  get("pagos_clientes?select=id,domicilio,monto,medio&limit=5000",true),
+  get("pagos_clientes?select=id,domicilio,monto,medio,referencia&limit=5000",true),
   get("saldos_iniciales?select=domicilio,monto&limit=5000",true),
   get("clientes_unificados?select=origen,destino",true)
  ]);

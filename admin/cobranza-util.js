@@ -20,9 +20,11 @@ window.Cobr=(function(){
  // Las cobranzas viejas (sin medio) se asumen ya reflejadas en los pedidos marcados cobrados: se toma el mayor de los dos.
  function haberCliente(pedidos,pagos,links){
   const conMedio=(pagos||[]).filter(p=>p.medio).reduce((s,p)=>s+(Number(p.monto)||0),0);
-  const viejas=(pagos||[]).filter(p=>!p.medio).reduce((s,p)=>s+(Number(p.monto)||0),0);
+  const esSaldo=p=>p.referencia==="SALDO-HR"; // cobranza que cancela saldos de hoja de ruta: siempre cuenta completa
+  const fijos=(pagos||[]).filter(p=>!p.medio&&esSaldo(p)).reduce((s,p)=>s+(Number(p.monto)||0),0);
+  const viejas=(pagos||[]).filter(p=>!p.medio&&!esSaldo(p)).reduce((s,p)=>s+(Number(p.monto)||0),0);
   const directo=(pedidos||[]).reduce((s,o)=>s+cobradoDirecto(o,links),0);
-  return r2(conMedio+Math.max(viejas,directo));
+  return r2(conMedio+fijos+Math.max(viejas,directo));
  }
  // Pedidos del cliente con algo por cobrar, del más antiguo al más nuevo
  const pedidosPorCobrar=c=>c.pedidos.filter(o=>faltaCobrar(o)>0.005).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)||a.id-b.id);

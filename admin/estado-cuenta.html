@@ -152,8 +152,8 @@ function calcular(){
   mov.push({f:dia(o.cobro_fecha)||dia(o.created_at),ord:2,concepto:"Cobro · "+(o.cobro||"Efectivo"),det:comp,debe:0,haber:d,tipo:"pago"});
  });
  // Cobranzas viejas (sin medio): se asumen ya reflejadas en los cobros de arriba; solo cuenta el excedente
- const viejas=datos.pagos.filter(p=>!p.medio),sumViejas=viejas.reduce((s,p)=>s+(Number(p.monto)||0),0);
- datos.pagos.filter(p=>p.medio).forEach(p=>mov.push({f:dia(p.fecha),ord:2,concepto:"Cobranza · "+p.medio,det:[p.referencia,p.nota].filter(Boolean).join(" · "),debe:0,haber:Number(p.monto)||0,tipo:"pago"}));
+ const viejas=datos.pagos.filter(p=>!p.medio&&p.referencia!=="SALDO-HR"),sumViejas=viejas.reduce((s,p)=>s+(Number(p.monto)||0),0);
+ datos.pagos.filter(p=>p.medio||p.referencia==="SALDO-HR").forEach(p=>mov.push({f:dia(p.fecha),ord:2,concepto:"Cobranza"+(p.medio?" · "+p.medio:""),det:[p.referencia,p.nota].filter(Boolean).join(" · "),debe:0,haber:Number(p.monto)||0,tipo:"pago"}));
  if(sumViejas-directo>0.005){
   const ult=viejas.slice().sort((a,b)=>dia(b.fecha).localeCompare(dia(a.fecha)))[0];
   mov.push({f:dia(ult.fecha),ord:2,concepto:"Cobranzas anteriores (neto de cobros ya detallados)",det:"",debe:0,haber:r2(sumViejas-directo),tipo:"pago"});
