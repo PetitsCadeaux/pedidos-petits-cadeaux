@@ -35,6 +35,16 @@ th.num,td.num{text-align:right}
 td{padding:9px 5px;border-bottom:1px dotted #eee1ef;font-size:14px}
 .empty{padding:30px;text-align:center;color:#817287;background:#fbf7fc;border:1px dashed #dfd0e4;border-radius:16px;margin-top:14px}
 .loading{text-align:center;padding:30px;color:var(--muted)}
+.modal-bg{position:fixed;inset:0;background:rgba(40,20,55,.45);display:none;align-items:flex-start;justify-content:center;padding:18px 10px;overflow:auto;z-index:50}
+.modal-bg.open{display:flex}
+.modal-card{background:#fff;border-radius:22px;padding:20px;max-width:640px;width:100%;position:relative;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal-card h2{margin:0 0 4px;font-family:"Cormorant Garamond",Georgia,serif;color:var(--purple);font-size:26px}
+.modal-x{position:absolute;right:14px;top:12px;background:none;color:#8a7d90;font-size:20px}
+.ped-op{padding:10px 12px;border:1px solid #eadcef;border-radius:12px;margin-top:6px;cursor:pointer;font-size:13px;background:#fff}
+.ped-op:hover,.ped-op.sel{border-color:#995ac2;background:#f7effb}
+.ped-op.ya{opacity:.55;cursor:not-allowed}
+.ok{background:#eefaf3;color:#177a4d;border:1px solid #bfe6cf;padding:12px 14px;border-radius:14px;margin-top:12px;font-weight:700;font-size:14px}
+.hint{font-size:12px;color:var(--muted);margin-top:4px}
 </style>
 <link rel="stylesheet" href="ancho.css">
 <script src="tarjetas.js" defer></script>
@@ -69,6 +79,7 @@ td{padding:9px 5px;border-bottom:1px dotted #eee1ef;font-size:14px}
  <div class="btns-row">
   <button class="btn-main" id="buscarBtn">🔍 Buscar</button>
   <button class="btn-sec" id="excelBtn">⬇️ Descargar Excel</button>
+  <button class="btn-sec" id="manualBtn">➕ Cargar factura manual</button>
  </div>
  <div id="err"></div>
 </div>
@@ -84,6 +95,40 @@ td{padding:9px 5px;border-bottom:1px dotted #eee1ef;font-size:14px}
 
 </div>
 </main>
+
+<div class="modal-bg" id="mManual"><div class="modal-card">
+ <button type="button" class="modal-x" id="manualX">✕</button>
+ <h2>Cargar factura manual</h2>
+ <div class="hint">Para facturas que hiciste directo en la página de ARCA. Elegí el pedido al que corresponde y copiá los datos de la factura; queda igual que una emitida desde acá (con su número, en Cuenta corriente y para descargar el PDF).</div>
+ <label>1. Buscar el pedido <span style="font-weight:400;color:var(--muted)">(N° de remito, domicilio o comercio)</span></label>
+ <input id="mBuscar" placeholder="Ej. 468 · Bonpland · La Silla">
+ <div id="mPedidos"></div>
+ <div id="mElegido" class="hint"></div>
+ <label>2. Datos de la factura</label>
+ <div class="row2">
+  <div><label>Fecha de emisión</label><input type="date" id="mFecha"></div>
+  <div><label>Importe total</label><input type="number" id="mTotal" min="0" step="0.01" inputmode="decimal"></div>
+ </div>
+ <div class="row2">
+  <div><label>Punto de venta</label><input type="number" id="mPv" min="1" inputmode="numeric" value="2"></div>
+  <div><label>N° de comprobante</label><input type="number" id="mNro" min="1" inputmode="numeric" placeholder="Ej. 21"></div>
+ </div>
+ <div class="row2">
+  <div><label>CAE (14 dígitos)</label><input id="mCae" inputmode="numeric" maxlength="14" placeholder="86507766812502"></div>
+  <div><label>Vencimiento del CAE</label><input type="date" id="mVto"></div>
+ </div>
+ <label>3. Cliente</label>
+ <div class="row2">
+  <div><label>Razón social</label><input id="mRazon"></div>
+  <div><label>CUIT (opcional)</label><input id="mCuit" inputmode="numeric" maxlength="11" placeholder="Sin guiones"></div>
+ </div>
+ <div class="row2">
+  <div><label>Domicilio fiscal (opcional)</label><input id="mDom"></div>
+  <div><label>Condición frente al IVA</label><select id="mIva"><option>Consumidor Final</option><option>Responsable Inscripto</option><option>Monotributista</option><option>Exento</option></select></div>
+ </div>
+ <div class="btns-row"><button class="btn-main" id="mGuardar">Guardar factura</button><button class="btn-sec" id="mCancelar">Cancelar</button></div>
+ <div id="mMsg"></div>
+</div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="permisos.js"></script>
@@ -181,6 +226,96 @@ function descargarExcel(){
  XLSX.writeFile(wb,"facturas-emitidas_"+$("desde").value+"_a_"+$("hasta").value+".xlsx");
 }
 
+// ---- Cargar factura manual (hecha en la página de ARCA) ----
+const hdrs=()=>({apikey:SUPABASE_KEY,Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"});
+let mPedido=null,mTimer=null;
+const escH=t=>String(t==null?"":t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function abrirManual(){
+ mPedido=null;
+ ["mBuscar","mTotal","mNro","mCae","mVto","mRazon","mCuit","mDom"].forEach(i=>$(i).value="");
+ $("mPv").value="2";$("mFecha").value=hoyISO();$("mIva").value="Consumidor Final";
+ $("mPedidos").innerHTML="";$("mElegido").innerHTML="";$("mMsg").innerHTML="";
+ document.getElementById("mManual").classList.add("open");
+ setTimeout(()=>$("mBuscar").focus(),50);
+}
+function cerrarManual(){document.getElementById("mManual").classList.remove("open")}
+async function buscarPedidosManual(){
+ const q=$("mBuscar").value.trim();
+ if(q.length<2&&!/^\d+$/.test(q)){$("mPedidos").innerHTML="";return}
+ const cols="id,comercio,domicilio,total,remito_nro,remito_pto_vta,created_at,fecha_entrega,factura_cae,factura_nro,factura_pto_vta,anulado";
+ const base=SUPABASE_URL+"/rest/v1/pedidos_distribuidora?select="+cols+"&order=created_at.desc&limit=15&anulado=is.false";
+ const filtros=[];
+ if(/^\d+$/.test(q)){filtros.push("remito_nro.eq."+q,"id.eq."+q)}
+ const like=encodeURIComponent("*"+q.replace(/[*,()]/g," ")+"*");
+ filtros.push("domicilio.ilike."+like,"comercio.ilike."+like);
+ try{
+  let r=await fetch(base+"&or=("+filtros.join(",")+")",{headers:hdrs()});
+  let d=await r.json();
+  if(!r.ok){ // por si anulado fuera null: reintento sin ese filtro
+   r=await fetch(base.replace("&anulado=is.false","")+"&or=("+filtros.join(",")+")",{headers:hdrs()});d=await r.json();
+  }
+  if(!Array.isArray(d))throw new Error(d.message||"error");
+  window._mPeds=d.filter(o=>!o.anulado);
+  $("mPedidos").innerHTML=window._mPeds.length?window._mPeds.map(o=>{
+   const ya=!!o.factura_cae;
+   const rem=o.remito_nro?"Remito "+String(o.remito_pto_vta||1).padStart(4,"0")+"-"+String(o.remito_nro).padStart(8,"0"):"Pedido #"+o.id;
+   return `<div class="ped-op${ya?" ya":""}" data-id="${o.id}">${fmtFechaCorta(o.created_at)} · <b>${escH(o.comercio||"-")}</b> · ${escH(o.domicilio||"")}<br>${rem} · ${money(o.total)}${ya?" · <b style='color:#a13030'>ya tiene factura "+String(o.factura_pto_vta||0).padStart(4,"0")+"-"+String(o.factura_nro||0).padStart(8,"0")+"</b>":""}</div>`}).join(""):'<div class="hint">No encontré pedidos con eso.</div>';
+ }catch(e){$("mPedidos").innerHTML='<div class="err">❌ '+escH(e.message||"error")+'</div>'}
+}
+function elegirPedido(id){
+ const o=(window._mPeds||[]).find(x=>String(x.id)===String(id));
+ if(!o||o.factura_cae)return;
+ mPedido=o;
+ document.querySelectorAll("#mPedidos .ped-op").forEach(e=>e.classList.toggle("sel",e.dataset.id===String(id)));
+ $("mElegido").innerHTML="✔ Pedido elegido: <b>#"+o.id+"</b> · "+escH(o.comercio||"")+" · "+money(o.total);
+ if(!$("mTotal").value)$("mTotal").value=o.total||"";
+ if(!$("mRazon").value)$("mRazon").value=o.comercio||"";
+ if(!$("mDom").value)$("mDom").value=o.domicilio||"";
+}
+async function guardarManual(){
+ const err=m=>{$("mMsg").innerHTML='<div class="err">'+m+'</div>'};
+ $("mMsg").innerHTML="";
+ if(!mPedido)return err("Elegí el pedido al que corresponde la factura.");
+ const fecha=$("mFecha").value,vto=$("mVto").value;
+ const pv=parseInt($("mPv").value,10),nro=parseInt($("mNro").value,10),total=parseFloat($("mTotal").value);
+ const cae=$("mCae").value.replace(/\D/g,""),cuit=$("mCuit").value.replace(/\D/g,"");
+ if(!fecha)return err("Poné la fecha de emisión.");
+ if(!(pv>0))return err("Poné el punto de venta.");
+ if(!(nro>0))return err("Poné el número de comprobante.");
+ if(!(total>0))return err("Poné el importe total.");
+ if(cae.length!==14)return err("El CAE tiene que tener 14 dígitos (tiene "+cae.length+").");
+ if(!vto)return err("Poné el vencimiento del CAE.");
+ if(cuit&&cuit.length!==11)return err("El CUIT tiene que tener 11 dígitos.");
+ const razon=$("mRazon").value.trim();
+ if(!razon)return err("Poné la razón social del cliente.");
+ $("mGuardar").disabled=true;$("mGuardar").textContent="Guardando...";
+ try{
+  // que no exista ya esa factura
+  const rd=await fetch(SUPABASE_URL+"/rest/v1/pedidos_distribuidora?select=id&factura_pto_vta=eq."+pv+"&factura_nro=eq."+nro+"&limit=1",{headers:hdrs()});
+  const dd=await rd.json();
+  if(Array.isArray(dd)&&dd.length)throw new Error("Ya hay una factura "+String(pv).padStart(4,"0")+"-"+String(nro).padStart(8,"0")+" cargada (pedido #"+dd[0].id+").");
+  const base={factura_cae:cae,factura_cae_vencimiento:vto,factura_tipo:11,factura_pto_vta:pv,factura_nro:nro,
+   factura_cuit_cliente:cuit||null,factura_cliente_razon_social:razon,factura_cliente_domicilio:$("mDom").value.trim()||null,
+   factura_cliente_condicion_iva:$("mIva").value,facturado_en:fecha+"T12:00:00-03:00"};
+  const patch=async b=>fetch(SUPABASE_URL+"/rest/v1/pedidos_distribuidora?id=eq."+mPedido.id+"&factura_cae=is.null",{method:"PATCH",headers:{...hdrs(),Prefer:"return=representation"},body:JSON.stringify(b)});
+  let r=await patch({...base,factura_total:total});
+  if(!r.ok){const e0=await r.clone().json().catch(()=>({}));if(/factura_total|column/i.test(e0.message||""))r=await patch(base)}
+  const d=await r.json().catch(()=>null);
+  if(!r.ok)throw new Error((d&&(d.message||d.hint))||"No se pudo guardar.");
+  if(!Array.isArray(d)||!d.length)throw new Error("No se guardó: el pedido ya tiene factura o no tenés permiso.");
+  $("mMsg").innerHTML='<div class="ok">✅ Factura '+String(pv).padStart(4,"0")+"-"+String(nro).padStart(8,"0")+" cargada en el pedido #"+mPedido.id+".</div>";
+  $("desde").value=fecha<$("desde").value?fecha:$("desde").value;$("hasta").value=fecha>$("hasta").value?fecha:$("hasta").value;
+  await buscar();
+  setTimeout(cerrarManual,1200);
+ }catch(e){err("❌ "+escH(e.message||"Error"))}
+ $("mGuardar").disabled=false;$("mGuardar").textContent="Guardar factura";
+}
+$("manualBtn").addEventListener("click",abrirManual);
+$("manualX").addEventListener("click",cerrarManual);
+$("mCancelar").addEventListener("click",cerrarManual);
+$("mBuscar").addEventListener("input",()=>{clearTimeout(mTimer);mTimer=setTimeout(buscarPedidosManual,300)});
+$("mPedidos").addEventListener("click",e=>{const el=e.target.closest(".ped-op");if(el)elegirPedido(el.dataset.id)});
+$("mGuardar").addEventListener("click",guardarManual);
 $("buscarBtn").addEventListener("click",buscar);
 $("excelBtn").addEventListener("click",descargarExcel);
 if(session)buscar();
