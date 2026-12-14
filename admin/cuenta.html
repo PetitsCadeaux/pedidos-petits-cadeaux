@@ -220,7 +220,7 @@ const {pedidoCobrado,faltaCobrar,pedidosPorCobrar,waNumero,textoRecordatorio,cop
 // Saldo a favor que dejaron cobranzas anteriores hechas con la imputación automática (las viejas, sin medio, no cuentan)
 function creditoDe(c){
  const imputado=pid=>links.filter(l=>l.pago_id===pid).reduce((s,l)=>s+(l.monto||0),0);
- return Math.max(0,r2((c.pagos||[]).filter(p=>p.medio).reduce((s,p)=>s+(p.monto||0)-imputado(p.id),0)));
+ return Math.max(0,r2((c.pagos||[]).filter(p=>p.medio&&!Cobr.esSaldoHR(p)).reduce((s,p)=>s+(p.monto||0)-imputado(p.id),0)));
 }
 
 // ---- WhatsApp: recordatorio de deuda ----
@@ -409,17 +409,23 @@ const entregado=o=>o.estado_entrega==="Entregado";
 function renderRepartoCobro(){
  const c=clienteDelModal(),box=$("cobroReparto"),info=$("cobroInfo");
  if(!c){box.innerHTML="";info.textContent="";return}
- const lista=pedidosPorCobrar(c),credito=creditoDe(c);
- info.innerHTML=(lista.length?"Pendiente de cobro en pedidos: <b>"+money(lista.reduce((s,o)=>s+faltaCobrar(o),0))+"</b>. ":"No hay pedidos pendientes de cobro. ")
+ const lista=pedidosPorCobrar(c),credito=creditoDe(c),sp=Cobr.saldosPendientes(c),totSp=r2(sp.reduce((s,x)=>s+x.pendiente,0));
+ info.innerHTML=(totSp>0.005?"Saldos anteriores pendientes: <b>"+money(totSp)+"</b>. ":"")+(lista.length?"Pendiente de cobro en pedidos: <b>"+money(lista.reduce((s,o)=>s+faltaCobrar(o),0))+"</b>. ":"No hay pedidos pendientes de cobro. ")
   +(credito>0.005?'Saldo a favor disponible: <b style="color:#177a4d">'+money(credito)+"</b> (se suma al reparto).":"");
- box.innerHTML=lista.length?'<div style="font-size:12px;color:var(--muted);margin-top:10px">Se aplica primero a los pedidos <b>más antiguos ya entregados</b>. Los que aún no se entregaron quedan en 0 (podés cargarles un adelanto a mano).</div><div style="margin-top:6px">'
+ const htmlSaldos=sp.length?'<div style="font-size:12px;color:var(--muted);margin-top:10px">Se aplica primero a los <b>saldos anteriores</b>, del más viejo al más nuevo.</div><div style="margin-top:6px">'
+  +sp.map(x=>`<div class="mini-row"><span>${fdmy(x.fecha)} · ${esc(Cobr.notaSaldo(x.nota)||"Saldo anterior")}</span><span>${money(x.pendiente)}</span></div>`).join("")
+  +`<div class="op-line"><div><strong>Aplicar a saldos anteriores</strong><br><span style="color:var(--muted)">Pendiente ${money(totSp)}</span></div><input type="number" step="0.01" min="0" id="cobroSaldo" placeholder="0" oninput="resumenCobro()"></div></div>`:"";
+ box.innerHTML=htmlSaldos+(lista.length?'<div style="font-size:12px;color:var(--muted);margin-top:10px">Después, se aplica a los pedidos a los pedidos <b>más antiguos ya entregados</b>. Los que aún no se entregaron quedan en 0 (podés cargarles un adelanto a mano).</div><div style="margin-top:6px">'
   +lista.map(o=>`<div class="op-line"><div><strong>${fmtFechaCorta(o.created_at)}</strong> · ${esc(o.comercio||"-")} · Pedido #${o.id}<br><span style="color:var(--muted)">Falta cobrar ${money(faltaCobrar(o))}</span>${entregado(o)?"":' <span style="color:#a15c00;font-weight:700">· Sin entregar</span>'}</div><input type="number" step="0.01" min="0" data-cobro="${o.id}" placeholder="0" oninput="resumenCobro()"></div>`).join("")
-  +'</div><div id="cobroResumen" style="margin-top:8px;font-weight:700;font-size:13px"></div>':"";
+  +'</div>':"")+((sp.length||lista.length)?'<div id="cobroResumen" style="margin-top:8px;font-weight:700;font-size:13px"></div>':"");
  repartirCobro();
 }
 function repartirCobro(){
  const c=clienteDelModal();if(!c)return;
- let resto=r2((parseFloat($("pagoMonto").value)||0)+creditoDe(c));
+ let resto=r2(parseFloat($("pagoMonto").value)||0);
+ const sIn=$("cobroSaldo");
+ if(sIn){const tot=r2(Cobr.saldosPendientes(c).reduce((s,x)=>s+x.pendiente,0));const ap=Math.min(resto,tot);sIn.value=ap>0.004?r2(ap):"";resto=r2(resto-ap)}
+ resto=r2(resto+creditoDe(c));
  document.querySelectorAll("[data-cobro]").forEach(inp=>{
   const o=c.pedidos.find(x=>x.id===+inp.dataset.cobro);
   const aplica=entregado(o)?Math.min(resto,faltaCobrar(o)):0; // los pedidos sin entregar no se cobran solos
@@ -432,10 +438,12 @@ function resumenCobro(){
  const el=$("cobroResumen");if(!el)return;
  const c=clienteDelModal();if(!c)return;
  const monto=r2(parseFloat($("pagoMonto").value)||0),credito=creditoDe(c);
- const aplicado=r2([...document.querySelectorAll("[data-cobro]")].reduce((s,i)=>s+(parseFloat(i.value)||0),0));
+ const aplicadoPed=r2([...document.querySelectorAll("[data-cobro]")].reduce((s,i)=>s+(parseFloat(i.value)||0),0));
+ const aplicadoSal=r2(parseFloat(($("cobroSaldo")||{}).value)||0);
+ const aplicado=r2(aplicadoPed+aplicadoSal);
  const disponible=r2(monto+credito),sobra=r2(disponible-aplicado);
  if(sobra<-0.005){el.innerHTML='<span style="color:#9b3040">Repartiste '+money(aplicado)+', más que lo disponible ('+money(disponible)+').</span>';return}
- el.innerHTML='Aplicado a pedidos: <b>'+money(aplicado)+'</b>'+(sobra>0.005?' · <span style="color:#177a4d">Queda a favor del cliente: <b>'+money(sobra)+'</b></span>':"");
+ el.innerHTML=(aplicadoSal>0.005?'Aplicado a saldos anteriores: <b>'+money(aplicadoSal)+'</b> · ':"")+'Aplicado a pedidos: <b>'+money(aplicadoPed)+'</b>'+(sobra>0.005?' · <span style="color:#177a4d">Queda a favor del cliente: <b>'+money(sobra)+'</b></span>':"");
 }
 document.querySelectorAll(".medio").forEach(b=>b.addEventListener("click",()=>{
  cobroMedio=b.dataset.m;
@@ -458,28 +466,44 @@ async function guardarPago(){
  const c=clienteDelModal();
  const items=[...document.querySelectorAll("[data-cobro]")].map(i=>({pedido_id:+i.dataset.cobro,monto:r2(parseFloat(i.value)||0)})).filter(x=>x.monto>0);
  const aplicado=r2(items.reduce((s,i)=>s+i.monto,0));
- if(aplicado>r2(monto+(c?creditoDe(c):0))+0.005)return $("pagoMsg").innerHTML='<div class="err">Repartiste más de lo disponible.</div>';
+ const sal=r2(parseFloat(($("cobroSaldo")||{}).value)||0);
+ const pendSal=c?r2(Cobr.saldosPendientes(c).reduce((s,x)=>s+x.pendiente,0)):0;
+ if(sal>pendSal+0.005)return $("pagoMsg").innerHTML='<div class="err">Lo aplicado a saldos anteriores supera lo que se debe ('+money(pendSal)+').</div>';
+ if(sal>monto+0.005)return $("pagoMsg").innerHTML='<div class="err">Lo aplicado a saldos anteriores supera el monto cobrado.</div>';
+ const montoPed=r2(monto-sal);
+ if(aplicado>r2(montoPed+(c?creditoDe(c):0))+0.005)return $("pagoMsg").innerHTML='<div class="err">Repartiste más de lo disponible.</div>';
+ if(items.length&&montoPed<=0.005)return $("pagoMsg").innerHTML='<div class="err">Todo el monto va a saldos anteriores: para aplicar algo a pedidos ingresá un monto mayor.</div>';
  for(const it of items){
   const o=c&&c.pedidos.find(x=>x.id===it.pedido_id);
   if(!o||it.monto>faltaCobrar(o)+0.005)return $("pagoMsg").innerHTML='<div class="err">Un monto supera lo que falta cobrar de un pedido.</div>';
  }
 
  $("guardarPagoBtn").disabled=true;$("guardarPagoBtn").textContent="Guardando...";
+ let guardadoPed=false;
  try{
-  const r=await apiFetch("/rest/v1/rpc/registrar_cobranza",{method:"POST",body:JSON.stringify({
-   p_domicilio:domicilio,p_fecha:fecha,p_medio:cobroMedio,p_referencia:ref,p_nota:nota,p_monto:monto,p_items:items})});
-  const data=await r.json().catch(()=>null);
-  if(!r.ok){
-   const m=(data&&(data.message||data.hint))||"error";
-   throw new Error(/function|schema cache|does not exist|column/i.test(m)?"Falta correr el SQL nuevo en Supabase (sql-cobranzas-clientes.sql).":m);
+  const llamar=async(body)=>{
+   const r=await apiFetch("/rest/v1/rpc/registrar_cobranza",{method:"POST",body:JSON.stringify(body)});
+   const d=await r.json().catch(()=>null);
+   if(!r.ok){
+    const m=(d&&(d.message||d.hint))||"error";
+    throw new Error(/function|schema cache|does not exist|column/i.test(m)?"Falta correr el SQL nuevo en Supabase (sql-cobranzas-clientes.sql).":m);
+   }
+   return d;
+  };
+  let data="";
+  if(montoPed>0.005){data=await llamar({p_domicilio:domicilio,p_fecha:fecha,p_medio:cobroMedio,p_referencia:ref,p_nota:nota,p_monto:montoPed,p_items:items});guardadoPed=true}
+  if(sal>0.005){
+   const d2=await llamar({p_domicilio:domicilio,p_fecha:fecha,p_medio:cobroMedio,p_referencia:"SALDO-HR",
+    p_nota:[nota,ref?"Ref. "+ref:""].filter(Boolean).join(" · ")||"Aplicado a saldos anteriores",p_monto:sal,p_items:[]});
+   data=data?data+" y "+d2:d2;
   }
-  try{if(window.Audit)Audit.log(null,"Cobranza de cliente registrada",domicilio+" · "+money(monto)+" · "+cobroMedio+(items.length?" · aplicada a "+items.length+" pedido(s) más antiguos":"")+" · cobranza N° "+data)}catch(e){}
-  $("pagoMsg").innerHTML='<div class="ok">✅ Cobranza registrada'+(items.length?" y aplicada a "+items.length+" pedido"+(items.length===1?"":"s"):"")+'.</div>';
+ try{if(window.Audit)Audit.log(null,"Cobranza de cliente registrada",domicilio+" · "+money(monto)+" · "+cobroMedio+(items.length?" · aplicada a "+items.length+" pedido(s) más antiguos":"")+(sal>0.005?" · "+money(sal)+" a saldos anteriores":"")+" · cobranza N° "+data)}catch(e){}
+  $("pagoMsg").innerHTML='<div class="ok">✅ Cobranza registrada'+(items.length?" y aplicada a "+items.length+" pedido"+(items.length===1?"":"s"):"")+(sal>0.005?(items.length?" +":" y aplicada")+" saldos anteriores":"")+'.</div>';
   $("pagoMonto").value="";$("pagoNota").value="";$("pagoRef").value="";
   await cargarTodo();
   setTimeout(cerrarModales,900);
  }catch(e){
-  $("pagoMsg").innerHTML='<div class="err">❌ '+(e.message||"No se pudo guardar")+'</div>';
+  $("pagoMsg").innerHTML='<div class="err">❌ '+(e.message||"No se pudo guardar")+(guardadoPed?" (La parte aplicada a pedidos ya se guardó; revisá la cuenta antes de repetir.)":"")+'</div>';
  }
  $("guardarPagoBtn").disabled=false;$("guardarPagoBtn").textContent="Guardar cobranza";
 }

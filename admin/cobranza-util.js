@@ -18,22 +18,22 @@ window.Cobr=(function(){
  };
  // Total cobrado de un cliente (lo que se resta a lo facturado). Suma: cobranzas con medio + lo cobrado directo en pedidos.
  // Las cobranzas viejas (sin medio) se asumen ya reflejadas en los pedidos marcados cobrados: se toma el mayor de los dos.
+ const esSaldoHR=p=>p.referencia==="SALDO-HR"; // cobranza aplicada a saldos anteriores
  function haberCliente(pedidos,pagos,links){
-  const conMedio=(pagos||[]).filter(p=>p.medio).reduce((s,p)=>s+(Number(p.monto)||0),0);
-  const esSaldo=p=>p.referencia==="SALDO-HR"; // cobranza que cancela saldos de hoja de ruta: siempre cuenta completa
-  const fijos=(pagos||[]).filter(p=>!p.medio&&esSaldo(p)).reduce((s,p)=>s+(Number(p.monto)||0),0);
-  const viejas=(pagos||[]).filter(p=>!p.medio&&!esSaldo(p)).reduce((s,p)=>s+(Number(p.monto)||0),0);
+  const conMedio=(pagos||[]).filter(p=>p.medio&&!esSaldoHR(p)).reduce((s,p)=>s+(Number(p.monto)||0),0);
+  const fijos=(pagos||[]).filter(esSaldoHR).reduce((s,p)=>s+(Number(p.monto)||0),0);
+  const viejas=(pagos||[]).filter(p=>!p.medio&&!esSaldoHR(p)).reduce((s,p)=>s+(Number(p.monto)||0),0);
   const directo=(pedidos||[]).reduce((s,o)=>s+cobradoDirecto(o,links),0);
   return r2(conMedio+fijos+Math.max(viejas,directo));
  }
- // Forma de pago acordada de un pedido pendiente (para el mensaje de deuda)
- const acuerdoPago=o=>{
-  if(o.cobro==="Transf. pendiente"){const f=o.cobro_fecha?new Date(o.cobro_fecha).toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"America/Argentina/Buenos_Aires"}):"";return " · Acordó transferencia"+(f?" para el "+f:"")}
-  if(o.cobro==="Demorado")return " · Pago demorado";
-  return "";
- };
- // Nombre a mostrar de la nota de un saldo anterior
- const notaSaldo=n=>String(n||"").replace(/^\s*cuaderno/i,"Remito manual").replace(/^\s*hoja de ruta(?!\s*manual)/i,"Hoja de ruta manual");
+ // Saldos anteriores que siguen pendientes: las cobranzas SALDO-HR se descuentan del saldo más viejo al más nuevo
+ function saldosPendientes(c){
+  let pagado=(c.pagos||[]).filter(esSaldoHR).reduce((s,p)=>s+(Number(p.monto)||0),0);
+  return (c.saldos||[]).filter(x=>(Number(x.monto)||0)>0.005).slice()
+   .sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha))||(a.id||0)-(b.id||0))
+   .map(x=>{const m=Number(x.monto)||0,usa=Math.min(pagado,m);pagado=r2(pagado-usa);return {...x,pendiente:r2(m-usa)}})
+   .filter(x=>x.pendiente>0.005);
+ }
  // Pedidos del cliente con algo por cobrar, del más antiguo al más nuevo
  const pedidosPorCobrar=c=>c.pedidos.filter(o=>faltaCobrar(o)>0.005).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)||a.id-b.id);
  function waNumero(t){
@@ -49,8 +49,9 @@ window.Cobr=(function(){
   const varios=c.comercios.length>1;
   const dia=v=>String(v||"").slice(0,10);
   const lineas=pedidosPorCobrar(c).map(o=>({f:dia(o.created_at),m:faltaCobrar(o),pre:"Pedido ",t:varios?" "+(o.comercio||""):"",x:acuerdoPago(o)}));
-  // Saldos anteriores: uno por día. Si ya se pagaron en parte (cobranzas), se descuentan los más viejos primero.
-  const saldos=(c.saldos||[]).filter(x=>(x.monto||0)>0.005).slice().sort((a,b)=>dia(a.fecha).localeCompare(dia(b.fecha)));
+  // Saldos anteriores: uno por día (lo ya cobrado con cobranzas a saldos se descuenta del más viejo).
+  // Si todavía sobra (cobranzas viejas sin detalle), se descuentan también los más viejos.
+  const saldos=saldosPendientes(c).map(x=>({fecha:x.fecha,monto:x.pendiente}));
   const totalLista=r2(lineas.reduce((s,x)=>s+x.m,0)+saldos.reduce((s,x)=>s+x.monto,0));
   let exceso=r2(totalLista-(c.saldo||0));
   const vivos=[];
@@ -81,5 +82,5 @@ window.Cobr=(function(){
   }
   window.open(url,"_blank");
  }
- return {acuerdoPago,notaSaldo,r2,money,pedidoCobrado,faltaCobrar,cobradoDirecto,haberCliente,pedidosPorCobrar,waNumero,textoRecordatorio,copiarTexto,abrirWA};
+ return {saldosPendientes,esSaldoHR,acuerdoPago,notaSaldo,r2,money,pedidoCobrado,faltaCobrar,cobradoDirecto,haberCliente,pedidosPorCobrar,waNumero,textoRecordatorio,copiarTexto,abrirWA};
 })();
