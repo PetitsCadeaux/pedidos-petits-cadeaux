@@ -37,14 +37,23 @@ window.Cobr=(function(){
  }
  // Texto de WhatsApp con TODO lo adeudado. c = {comercios, pedidos, saldos, saldo}
  function textoRecordatorio(c){
-  const pend=pedidosPorCobrar(c);
   const nombre=(c.comercios[0]||"").trim();
   const varios=c.comercios.length>1;
-  const lineas=pend.map(o=>"• "+fecha(o.created_at)+(varios?" "+(o.comercio||""):"")+" – "+money(faltaCobrar(o))).join("\n");
-  const saldoAnt=(c.saldos||[]).reduce((s,x)=>s+(x.monto||0),0);
+  const dia=v=>String(v||"").slice(0,10);
+  const lineas=pedidosPorCobrar(c).map(o=>({f:dia(o.fecha_entrega)||dia(o.created_at),m:faltaCobrar(o),t:varios?" "+(o.comercio||""):""}));
+  // Saldos anteriores: uno por día. Si ya se pagaron en parte (cobranzas), se descuentan los más viejos primero.
+  const saldos=(c.saldos||[]).filter(x=>(x.monto||0)>0.005).slice().sort((a,b)=>dia(a.fecha).localeCompare(dia(b.fecha)));
+  const totalLista=r2(lineas.reduce((s,x)=>s+x.m,0)+saldos.reduce((s,x)=>s+x.monto,0));
+  let exceso=r2(totalLista-(c.saldo||0));
+  const vivos=[];
+  saldos.forEach(x=>{if(exceso>0.5&&x.monto<=exceso+0.5){exceso=r2(exceso-x.monto)}else vivos.push(x)});
+  vivos.forEach(x=>lineas.push({f:dia(x.fecha),m:x.monto,t:""}));
+  lineas.sort((a,b)=>a.f.localeCompare(b.f));
+  const fmt=f=>{const p=f.split("-");return p.length===3?p[2]+"/"+p[1]+"/"+p[0]:f};
+  let txt=lineas.map(x=>"• "+fmt(x.f)+x.t+" – "+money(x.m)).join("\n");
+  if(exceso>0.5)txt+=(txt?"\n":"")+"• Pagos a cuenta – -"+money(exceso);
   return "Hola"+(nombre?" "+nombre:"")+", ¿cómo estás?\n"
-   +"Te escribimos de Petits Cadeaux para pasarte el detalle de tu cuenta:\n\n"+(lineas?lineas+"\n":"")
-   +(saldoAnt>0.005?"• Saldo anterior – "+money(saldoAnt)+"\n":"")
+   +"Te escribimos de Petits Cadeaux para pasarte el detalle de tu cuenta:\n\n"+(txt?txt+"\n":"")
    +"\n*Total pendiente: "+money(c.saldo)+"*\n\n"
    +"Cuando puedas, ¿nos avisás cuándo te queda cómodo abonarlo? Si ya pagaste, enviános el comprobante así registramos el pago correctamente.\n"
    +"¡Muchas gracias por tu compra y por elegirnos!";

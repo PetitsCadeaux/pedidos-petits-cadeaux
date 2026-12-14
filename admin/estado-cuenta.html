@@ -236,6 +236,16 @@ function render(){
   <div class="foot">Distribuidora Petits Cadeaux · WhatsApp 11 2362-7052<br>Si ya abonaste, avisanos y lo registramos. ¡Gracias por elegirnos!</div>`;
 }
 
+function textoDeuda(pend,R){
+ // Un renglón por día (pedidos por cobrar y saldos anteriores); lo ya pagado se descuenta de los saldos más viejos
+ const L=pend.map(o=>({f:dia(o.fecha_entrega)||dia(o.created_at),m:faltaCobrar(o)}));
+ const sal=datos.saldos.filter(x=>(Number(x.monto)||0)>0.005).slice().sort((a,b)=>dia(a.fecha).localeCompare(dia(b.fecha)));
+ let ex=r2(L.reduce((s,x)=>s+x.m,0)+sal.reduce((s,x)=>s+Number(x.monto),0)-R.saldoFinal);
+ sal.forEach(x=>{const m=Number(x.monto);if(ex>0.5&&m<=ex+0.5)ex=r2(ex-m);else L.push({f:dia(x.fecha),m})});
+ L.sort((a,b)=>a.f.localeCompare(b.f));
+ return L.map(x=>"• "+fmtFecha(x.f)+" – "+money(x.m)).join("\n")+(ex>0.5?"\n• Pagos a cuenta – -"+money(ex):"");
+}
+
 function enviarWA(){
  if(!datos)return;
  const R=calcular();
@@ -256,7 +266,7 @@ function enviarWA(){
  const pend=datos.pedidos.filter(o=>faltaCobrar(o)>0.005);
  const nombre=(datos.pedidos[0]&&datos.pedidos[0].comercio)||"";
  const msg="Hola"+(nombre?" "+nombre:"")+"! Te paso tu estado de cuenta de Petits Cadeaux\n"
-  +(R.saldoFinal>0.5?pend.map(o=>"• "+fmtFecha(o.created_at)+" – "+money(faltaCobrar(o))).join("\n")+"\n*Saldo pendiente: "+money(R.saldoFinal)+"*":"Tu cuenta está al día. ¡Gracias!")
+  +(R.saldoFinal>0.5?textoDeuda(pend,R)+"\n*Saldo pendiente: "+money(R.saldoFinal)+"*":"Tu cuenta está al día. ¡Gracias!")
   +"\n(Te adjunto el PDF.)";
  let d=String((conTel&&conTel.whatsapp)||"").replace(/\D/g,"").replace(/^0+/,"");
  if(d.startsWith("54")){if(!d.startsWith("549")&&d.length===12)d="549"+d.slice(2)}else if(d.length===10)d="549"+d;
