@@ -26,6 +26,12 @@ window.Cobr=(function(){
   const directo=(pedidos||[]).reduce((s,o)=>s+cobradoDirecto(o,links),0);
   return r2(conMedio+fijos+Math.max(viejas,directo));
  }
+ // Forma de pago acordada de un pedido pendiente (para el mensaje de deuda)
+ const acuerdoPago=o=>{
+  if(o.cobro==="Transf. pendiente"){const f=o.cobro_fecha?new Date(o.cobro_fecha).toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"America/Argentina/Buenos_Aires"}):"";return " · Pagará por transferencia"+(f?" el "+f:"")}
+  if(o.cobro==="Demorado")return " · Pago demorado";
+  return "";
+ };
  // Nombre a mostrar de la nota de un saldo anterior
  const notaSaldo=n=>String(n||"").replace(/^\s*cuaderno/i,"Remito manual").replace(/^\s*hoja de ruta(?!\s*manual)/i,"Hoja de ruta manual");
  // Pedidos del cliente con algo por cobrar, del más antiguo al más nuevo
@@ -42,17 +48,17 @@ window.Cobr=(function(){
   const nombre=(c.comercios[0]||"").trim();
   const varios=c.comercios.length>1;
   const dia=v=>String(v||"").slice(0,10);
-  const lineas=pedidosPorCobrar(c).map(o=>({f:dia(o.fecha_entrega)||dia(o.created_at),m:faltaCobrar(o),t:varios?" "+(o.comercio||""):""}));
+  const lineas=pedidosPorCobrar(c).map(o=>({f:dia(o.created_at),m:faltaCobrar(o),pre:"Pedido ",t:varios?" "+(o.comercio||""):"",x:acuerdoPago(o)}));
   // Saldos anteriores: uno por día. Si ya se pagaron en parte (cobranzas), se descuentan los más viejos primero.
   const saldos=(c.saldos||[]).filter(x=>(x.monto||0)>0.005).slice().sort((a,b)=>dia(a.fecha).localeCompare(dia(b.fecha)));
   const totalLista=r2(lineas.reduce((s,x)=>s+x.m,0)+saldos.reduce((s,x)=>s+x.monto,0));
   let exceso=r2(totalLista-(c.saldo||0));
   const vivos=[];
   saldos.forEach(x=>{if(exceso>0.5&&x.monto<=exceso+0.5){exceso=r2(exceso-x.monto)}else vivos.push(x)});
-  vivos.forEach(x=>lineas.push({f:dia(x.fecha),m:x.monto,t:""}));
+  vivos.forEach(x=>lineas.push({f:dia(x.fecha),m:x.monto,pre:"",t:"",x:""}));
   lineas.sort((a,b)=>a.f.localeCompare(b.f));
   const fmt=f=>{const p=f.split("-");return p.length===3?p[2]+"/"+p[1]+"/"+p[0]:f};
-  let txt=lineas.map(x=>"• "+fmt(x.f)+x.t+" – "+money(x.m)).join("\n");
+  let txt=lineas.map(x=>"• "+(x.pre||"")+fmt(x.f)+x.t+" – "+money(x.m)+(x.x||"")).join("\n");
   if(exceso>0.5)txt+=(txt?"\n":"")+"• Pagos a cuenta – -"+money(exceso);
   return "Hola"+(nombre?" "+nombre:"")+", ¿cómo estás?\n"
    +"Te escribimos de Petits Cadeaux para pasarte el detalle de tu cuenta:\n\n"+(txt?txt+"\n":"")
@@ -75,5 +81,5 @@ window.Cobr=(function(){
   }
   window.open(url,"_blank");
  }
- return {notaSaldo,r2,money,pedidoCobrado,faltaCobrar,cobradoDirecto,haberCliente,pedidosPorCobrar,waNumero,textoRecordatorio,copiarTexto,abrirWA};
+ return {acuerdoPago,notaSaldo,r2,money,pedidoCobrado,faltaCobrar,cobradoDirecto,haberCliente,pedidosPorCobrar,waNumero,textoRecordatorio,copiarTexto,abrirWA};
 })();

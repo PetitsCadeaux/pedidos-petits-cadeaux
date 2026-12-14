@@ -238,12 +238,12 @@ function render(){
 
 function textoDeuda(pend,R){
  // Un renglón por día (pedidos por cobrar y saldos anteriores); lo ya pagado se descuenta de los saldos más viejos
- const L=pend.map(o=>({f:dia(o.fecha_entrega)||dia(o.created_at),m:faltaCobrar(o)}));
+ const L=pend.map(o=>({f:dia(o.created_at),m:faltaCobrar(o),pre:"Pedido ",x:Cobr.acuerdoPago(o)}));
  const sal=datos.saldos.filter(x=>(Number(x.monto)||0)>0.005).slice().sort((a,b)=>dia(a.fecha).localeCompare(dia(b.fecha)));
  let ex=r2(L.reduce((s,x)=>s+x.m,0)+sal.reduce((s,x)=>s+Number(x.monto),0)-R.saldoFinal);
- sal.forEach(x=>{const m=Number(x.monto);if(ex>0.5&&m<=ex+0.5)ex=r2(ex-m);else L.push({f:dia(x.fecha),m})});
+ sal.forEach(x=>{const m=Number(x.monto);if(ex>0.5&&m<=ex+0.5)ex=r2(ex-m);else L.push({f:dia(x.fecha),m,pre:"",x:""})});
  L.sort((a,b)=>a.f.localeCompare(b.f));
- return L.map(x=>"• "+fmtFecha(x.f)+" – "+money(x.m)).join("\n")+(ex>0.5?"\n• Pagos a cuenta – -"+money(ex):"");
+ return L.map(x=>"• "+(x.pre||"")+fmtFecha(x.f)+" – "+money(x.m)+(x.x||"")).join("\n")+(ex>0.5?"\n• Pagos a cuenta – -"+money(ex):"");
 }
 
 function enviarWA(){
