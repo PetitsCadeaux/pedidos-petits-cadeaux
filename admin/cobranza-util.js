@@ -42,6 +42,25 @@ window.Cobr=(function(){
  };
  // Nombre a mostrar de la nota de un saldo anterior
  const notaSaldo=n=>String(n||"").replace(/^\s*cuaderno/i,"Remito manual").replace(/^\s*hoja de ruta(?!\s*manual)/i,"Hoja de ruta manual");
+ // Reparte lo aplicado (saldos anteriores + pedidos) entre varios pagos, en orden: cada pago cubre primero saldos y después pedidos.
+ // lineas=[{monto,medio,ref}], sal=monto a saldos, items=[{pedido_id,monto}]. Devuelve, por pago, {sal, items, resto}.
+ function distribuirPagos(lineas,sal,items){
+  let sRem=r2(sal);const q=items.map(x=>({...x}));
+  const out=lineas.map(l=>{
+   let avail=r2(l.monto);const salI=Math.min(avail,sRem);sRem=r2(sRem-salI);avail=r2(avail-salI);
+   const its=[];
+   while(avail>0.004&&q.length){
+    const take=Math.min(avail,q[0].monto);
+    its.push({pedido_id:q[0].pedido_id,monto:r2(take)});
+    q[0].monto=r2(q[0].monto-take);avail=r2(avail-take);
+    if(q[0].monto<0.005)q.shift();
+   }
+   return {...l,sal:r2(salI),items:its,resto:r2(l.monto-salI)};
+  });
+  // lo que quede (se cubre con saldo a favor previo) va en el último pago
+  if(q.length&&out.length){const last=out[out.length-1];q.forEach(x=>{if(x.monto>0.004)last.items.push({pedido_id:x.pedido_id,monto:r2(x.monto)})})}
+  return out;
+ }
  // Pedidos del cliente con algo por cobrar, del más antiguo al más nuevo
  const pedidosPorCobrar=c=>c.pedidos.filter(o=>faltaCobrar(o)>0.005).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)||a.id-b.id);
  function waNumero(t){
@@ -90,5 +109,5 @@ window.Cobr=(function(){
   }
   window.open(url,"_blank");
  }
- return {saldosPendientes,esSaldoHR,acuerdoPago,notaSaldo,r2,money,pedidoCobrado,faltaCobrar,cobradoDirecto,haberCliente,pedidosPorCobrar,waNumero,textoRecordatorio,copiarTexto,abrirWA};
+ return {distribuirPagos,saldosPendientes,esSaldoHR,acuerdoPago,notaSaldo,r2,money,pedidoCobrado,faltaCobrar,cobradoDirecto,haberCliente,pedidosPorCobrar,waNumero,textoRecordatorio,copiarTexto,abrirWA};
 })();
