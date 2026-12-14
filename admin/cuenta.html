@@ -60,16 +60,16 @@ button{border:0;border-radius:15px;font:800 15px Inter,Arial,sans-serif;cursor:p
 .modal-bg{position:fixed;inset:0;background:rgba(57,37,65,.55);display:none;align-items:center;justify-content:center;padding:14px;z-index:100}
 .modal-bg.open{display:flex}
 .modal-bg .card{width:100%;max-width:480px!important;max-height:92vh;overflow:auto;margin:0!important;position:relative}
-#mCobranza .card{max-width:min(1150px,96vw)!important;padding:20px 24px}
+#mCobranza .card{max-width:min(900px,96vw)!important;padding:20px 24px}
 #mSaldo .card{max-width:min(820px,96vw)!important;padding:22px 26px}
 .saldo-fila{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
 .saldo-fila label{margin-top:11px;flex:1 1 150px}
 .saldo-fila label.sf-nota{flex:2 1 220px}
 .saldo-fila .btn-top{flex:0 0 auto;margin-bottom:0;white-space:nowrap}
-.cob-grid{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:26px;align-items:start}
+.cob-grid{display:grid;grid-template-columns:minmax(310px,390px) minmax(0,1fr);gap:20px;align-items:start}
 .cob-right{background:#fbf7fc;border:1px solid #eadcef;border-radius:16px;padding:12px 16px;max-height:68vh;overflow:auto;min-height:200px}
-.cob-right .op-line{grid-template-columns:1fr 150px;padding:11px 0;font-size:14px}
-.cob-right .op-line input{font-size:16px}
+.cob-right .op-line{grid-template-columns:minmax(0,1fr) 112px;gap:12px;padding:8px 0;font-size:13px}
+.cob-right .op-line input{font-size:15px}
 @media(max-width:700px){.client-top{flex-direction:column;align-items:stretch}.client-right{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;width:100%}.client-cols{display:none}.client-right .saldo{text-align:left;margin-right:auto}.client-right .saldo-val{font-size:24px}.client-right .btn-wa{margin-right:0;padding:9px 12px}.client-right .btn-cobrar{padding:10px 18px}.client-addr{word-break:break-word}.client{padding:14px 12px}}
 @media(max-width:800px){.cob-grid{grid-template-columns:1fr;gap:14px}#mCobranza{padding:0;align-items:flex-end}#mCobranza .card{max-width:100%!important;max-height:96vh;border-radius:20px 20px 0 0;padding:16px 14px}.cob-right{max-height:none;overflow:visible}}
 .medios{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
@@ -136,7 +136,6 @@ button{border:0;border-radius:15px;font:800 15px Inter,Arial,sans-serif;cursor:p
     <button type="button" id="addLinea" style="margin-top:8px;padding:9px;border:1.5px dashed #b99bd0;border-radius:12px;background:#fff;color:#6d3a97;font:700 13px Inter,Arial,sans-serif;width:100%;cursor:pointer">+ Agregar otro pago</button>
     <div id="pagoTotal" style="font-weight:800;font-size:14px;margin-top:8px"></div>
     <div id="cobroInfo" style="font-size:12px;color:var(--muted);margin-top:6px"></div>
-    <div class="row2"><label>Fecha<input id="pagoFecha" type="date"></label></div>
     <label>Nota (opcional)<input id="pagoNota" placeholder="Ej. Seña, pago parcial..."></label>
     <button class="btn-main" id="guardarPagoBtn">Guardar cobranza</button>
     <div id="pagoMsg"></div>
@@ -411,14 +410,17 @@ function lineaHtml(){
    <input class="pl-monto" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Monto que pagó">
    <select class="pl-medio" style="padding:10px;border:1.5px solid #ddcde4;border-radius:12px;background:#fff;font:600 13px Inter,Arial,sans-serif"><option value="">Medio de cobro…</option><option>Efectivo</option><option>Transferencia</option><option>Mercado Pago</option></select>
   </div>
-  <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><input class="pl-ref" placeholder="N° de transferencia (opcional)" style="flex:1"><button type="button" class="pl-del" title="Quitar este pago" style="border:0;background:none;color:#9b3040;font-size:18px;cursor:pointer">✕</button></div>
+  <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><input class="pl-fecha" type="date" title="Fecha de pago" style="flex:0 0 150px"><input class="pl-ref" placeholder="N° de transferencia (opcional)" style="flex:1;min-width:0"><button type="button" class="pl-del" title="Quitar este pago" style="border:0;background:none;color:#9b3040;font-size:18px;cursor:pointer">✕</button></div>
  </div>`;
 }
-function lineasPago(){return [...document.querySelectorAll("#pagoLineas .pl")].map(r=>({monto:r2(parseFloat(r.querySelector(".pl-monto").value)||0),medio:r.querySelector(".pl-medio").value,ref:r.querySelector(".pl-ref").value.trim()}))}
+function lineasPago(){return [...document.querySelectorAll("#pagoLineas .pl")].map(r=>({monto:r2(parseFloat(r.querySelector(".pl-monto").value)||0),medio:r.querySelector(".pl-medio").value,ref:r.querySelector(".pl-ref").value.trim(),fecha:r.querySelector(".pl-fecha").value}))}
 function totalMonto(){return r2(lineasPago().reduce((s,l)=>s+l.monto,0))}
 function agregarLinea(monto){
- const box=$("pagoLineas");box.insertAdjacentHTML("beforeend",lineaHtml());
+ const box=$("pagoLineas");
+ const ultima=box.lastElementChild?box.lastElementChild.querySelector(".pl-fecha").value:"";
+ box.insertAdjacentHTML("beforeend",lineaHtml());
  const r=box.lastElementChild;
+ r.querySelector(".pl-fecha").value=ultima||fechaAR(new Date().toISOString());
  if(monto)r.querySelector(".pl-monto").value=monto;
  r.querySelector(".pl-monto").addEventListener("input",()=>{repartoManual=false;repartirCobro()});
  r.querySelector(".pl-del").addEventListener("click",()=>{if(box.children.length>1){r.remove();repartoManual=false;repartirCobro()}});
@@ -494,14 +496,13 @@ async function guardarPago(){
  const domicilio=$("pagoDomicilio").value;
  const lineas=lineasPago().filter(l=>l.monto>0);
  const monto=r2(lineas.reduce((s,l)=>s+l.monto,0));
- const fecha=$("pagoFecha").value;
  const nota=$("pagoNota").value.trim();
  $("pagoMsg").innerHTML="";
  const err=m=>{$("pagoMsg").innerHTML='<div class="err">'+m+'</div>'};
  if(!domicilio)return err("Elegí un cliente.");
  if(!lineas.length)return err("Ingresá el monto que pagó.");
  if(lineas.some(l=>!l.medio))return err("Elegí el medio de cobro de cada pago.");
- if(!fecha)return err("Elegí una fecha.");
+ if(lineas.some(l=>!l.fecha))return err("Elegí la fecha de cada pago.");
  const c=clienteDelModal();
  const items=[...document.querySelectorAll("[data-cobro]")].map(i=>({pedido_id:+i.dataset.cobro,monto:r2(parseFloat(i.value)||0)})).filter(x=>x.monto>0);
  const aplicado=r2(items.reduce((s,i)=>s+i.monto,0));
@@ -533,9 +534,9 @@ async function guardarPago(){
   const plan=Cobr.distribuirPagos(lineas,saldoItems.map(x=>({saldo_id:x.saldo_id,monto:x.monto})),items);
   const nros=[];
   for(const p of plan){
-   if(p.sal>0.005)nros.push(await llamar({p_domicilio:domicilio,p_fecha:fecha,p_medio:p.medio,p_referencia:"SALDO-HR:"+p.salItems.map(x=>x.saldo_id+"="+x.monto).join(";"),
+   if(p.sal>0.005)nros.push(await llamar({p_domicilio:domicilio,p_fecha:p.fecha,p_medio:p.medio,p_referencia:"SALDO-HR:"+p.salItems.map(x=>x.saldo_id+"="+x.monto).join(";"),
     p_nota:[nota,p.ref?"Ref. "+p.ref:""].filter(Boolean).join(" · ")||"Aplicado a saldos anteriores",p_monto:p.sal,p_items:[]}));
-   if(p.resto>0.005)nros.push(await llamar({p_domicilio:domicilio,p_fecha:fecha,p_medio:p.medio,p_referencia:p.ref,p_nota:nota,p_monto:p.resto,p_items:p.items}));
+   if(p.resto>0.005)nros.push(await llamar({p_domicilio:domicilio,p_fecha:p.fecha,p_medio:p.medio,p_referencia:p.ref,p_nota:nota,p_monto:p.resto,p_items:p.items}));
   }
   try{if(window.Audit)Audit.log(null,"Cobranza de cliente registrada",domicilio+" · "+money(monto)+" · "+lineas.map(l=>l.medio+(l.ref?" "+l.ref:"")+" "+money(l.monto)).join(" + ")+(items.length?" · aplicada a "+items.length+" pedido(s)":"")+(sal>0.005?" · "+money(sal)+" a saldos anteriores":"")+" · cobranza N° "+nros.join(", "))}catch(e){}
   $("pagoMsg").innerHTML='<div class="ok">✅ '+(lineas.length>1?lineas.length+" pagos registrados":"Cobranza registrada")+(items.length?" y aplicada a "+items.length+" pedido"+(items.length===1?"":"s"):"")+(sal>0.005?(items.length?" +":" y aplicada a")+" saldos anteriores":"")+'.</div>';
@@ -735,7 +736,7 @@ $("guardarSaldoBtn").addEventListener("click",guardarSaldo);
 $("agregarSaldoBtn").addEventListener("click",agregarSaldo);
 $("searchClients").addEventListener("input",()=>{Pag.reset("cuenta");renderClients()});
 $("exportExcelBtn").addEventListener("click",exportarExcel);
-$("pagoFecha").value=new Date().toISOString().slice(0,10);
+
 $("saldoFecha").value=new Date().toISOString().slice(0,10);
 
 if(session){
