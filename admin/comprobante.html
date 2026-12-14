@@ -202,6 +202,8 @@ body{margin:0;font-family:Inter,Arial,sans-serif;color:var(--ink);background:#e9
   <option value="10x15">Tamaño 10×15 cm</option>
  </select>
  <button class="primary" id="printBtn">Imprimir</button>
+ <button id="pdfBtn" title="Descarga la factura en PDF (una página A4 por factura) para enviarla">⬇️ Descargar PDF</button>
+ <button id="shareBtn" title="Comparte el PDF por WhatsApp, mail, etc. (en el celular)">📤 Compartir PDF</button>
  <a href="admin.html">← Volver al panel</a>
 </div>
 
@@ -539,6 +541,74 @@ async function cargar(){
 
 $("sizeSelect").addEventListener("change",()=>{if(window._orders)renderReceipts(window._orders,$("sizeSelect").value)});
 $("printBtn").addEventListener("click",()=>window.print());
+
+// ---- PDF de las facturas (para descargar o enviar) ----
+function cargarLibJS(src,check){
+ return new Promise((ok,fail)=>{
+  if(check()){ok();return}
+  const s=document.createElement("script");s.src=src;s.onload=()=>check()?ok():fail(new Error("lib"));s.onerror=()=>fail(new Error("No se pudo cargar "+src));
+  document.head.appendChild(s);
+ });
+}
+async function cargarLibsPDF(){
+ await cargarLibJS("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js",()=>window.html2canvas);
+ await cargarLibJS("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",()=>window.jspdf&&window.jspdf.jsPDF);
+ await cargarLibJS("https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js",()=>window.qrcode);
+}
+// QR de ARCA generado acá mismo (no depende de que la imagen externa se pueda copiar al PDF)
+function qrLocal(srcImg){
+ try{
+  const m=String(srcImg).match(/[?&]data=([^&]+)/);if(!m)return null;
+  const q=window.qrcode(0,"M");q.addData(decodeURIComponent(m[1]));q.make();
+  return q.createDataURL(8,0);
+ }catch(e){return null}
+}
+function nombrePDF(el){
+ const t=(el.innerText||"").replace(/\s+/g," ");
+ const nc=el.classList.contains("es-nc");
+ const mm=t.match(/Punto de Venta:\s*(\d+)\s*Comp\. N°:\s*(\d+)/);
+ const rs=t.match(/Social\s+(.+?)\s+Domicilio/);
+ const cli=rs?rs[1].replace(/[\\/:*?"<>|]/g,"").trim().slice(0,40):"";
+ return (nc?"Nota de Credito C ":"Factura C ")+(mm?mm[1]+"-"+mm[2]:"")+(cli?" - "+cli:"");
+}
+async function generarPDF(){
+ const els=[...document.querySelectorAll("#sheet .factura")];
+ if(!els.length){alert("No hay facturas de ARCA en esta pantalla. Primero emití la factura (botón «Facturar (ARCA)»).");return null}
+ await cargarLibsPDF();
+ const {jsPDF}=window.jspdf;
+ const pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait"});
+ for(let i=0;i<els.length;i++){
+  const el=els[i];
+  const canvas=await window.html2canvas(el,{scale:2,backgroundColor:"#ffffff",useCORS:true,logging:false,
+   ignoreElements:e=>e.classList&&e.classList.contains("no-print"),
+   onclone:doc=>{doc.querySelectorAll("img.fa-qr").forEach(im=>{const u=qrLocal(im.getAttribute("src"));if(u)im.setAttribute("src",u)})}});
+  let w=190,h=canvas.height*w/canvas.width;
+  if(h>277){h=277;w=canvas.width*h/canvas.height}
+  if(i>0)pdf.addPage();
+  pdf.addImage(canvas.toDataURL("image/jpeg",0.95),"JPEG",(210-w)/2,10,w,h);
+ }
+ const nombre=(els.length===1?nombrePDF(els[0]):"Facturas Petits Cadeaux")+".pdf";
+ return {pdf,nombre};
+}
+async function accionPDF(compartir){
+ const b=$(compartir?"shareBtn":"pdfBtn"),txt=b.textContent;
+ b.disabled=true;b.textContent="Generando PDF...";
+ try{
+  const r=await generarPDF();if(!r)return;
+  if(compartir){
+   const file=new File([r.pdf.output("blob")],r.nombre,{type:"application/pdf"});
+   if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:r.nombre});return}
+   alert("Este navegador no permite compartir archivos. Se descarga el PDF para que lo adjuntes en WhatsApp o mail.");
+  }
+  r.pdf.save(r.nombre);
+ }catch(e){
+  if(e&&e.name==="AbortError")return;
+  alert("No se pudo generar el PDF ("+(e.message||"error")+"). Se abre la impresión: elegí «Guardar como PDF» como impresora.");
+  window.print();
+ }finally{b.disabled=false;b.textContent=txt}
+}
+$("pdfBtn").addEventListener("click",()=>accionPDF(false));
+$("shareBtn").addEventListener("click",()=>accionPDF(true));
 
 // Auditoría: cada vez que se abre el diálogo de impresión (botón o Ctrl+P)
 // se registra quién imprimió; la primera vez "Impreso", luego "Reimpreso".
