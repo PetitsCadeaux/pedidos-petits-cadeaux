@@ -266,7 +266,7 @@ function fmtFecha(iso){
 }
 function fmtFechaEntregaComp(fecha){
  const [y,m,d]=fecha.split("-");
- return d+"/"+m;
+ return d+"/"+m+"/"+y;
 }
 function fmtFechaCorta(iso){
  if(!iso)return"-";

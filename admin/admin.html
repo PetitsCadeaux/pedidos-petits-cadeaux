@@ -712,11 +712,11 @@ async function marcarPagadoMP(id,btn){
 
 function fmtFecha(iso){
  const d=new Date(iso);
- return d.toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"});
+ return d.toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit",year:"numeric"})+" "+d.toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"});
 }
 function fmtFechaEntrega(fecha){
  const [y,m,d]=fecha.split("-");
- return d+"/"+m;
+ return d+"/"+m+"/"+y;
 }
 
 let resumenAbierto=false;
@@ -1316,7 +1316,7 @@ async function verHistorial(id){
    +'<th style="text-align:left;padding:6px 4px;border-bottom:2px solid var(--purple);font-size:11px;color:var(--muted);text-transform:uppercase">Evento</th>'
    +'<th style="text-align:left;padding:6px 4px;border-bottom:2px solid var(--purple);font-size:11px;color:var(--muted);text-transform:uppercase">Por</th>'
    +'<th style="text-align:left;padding:6px 4px;border-bottom:2px solid var(--purple);font-size:11px;color:var(--muted);text-transform:uppercase">Obs.</th></tr></thead><tbody>'
-   +filas.map(f=>'<tr><td style="padding:7px 4px;border-bottom:1px dotted #eee1ef;white-space:nowrap">'+esc(new Date(f.fecha).toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit",year:"2-digit"})+" "+new Date(f.fecha).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}))+'</td><td style="padding:7px 4px;border-bottom:1px dotted #eee1ef;font-weight:700">'+esc(f.evento)+'</td><td style="padding:7px 4px;border-bottom:1px dotted #eee1ef">'+esc(f.por)+'</td><td style="padding:7px 4px;border-bottom:1px dotted #eee1ef">'+esc(f.obs||"")+'</td></tr>').join("")
+   +filas.map(f=>'<tr><td style="padding:7px 4px;border-bottom:1px dotted #eee1ef;white-space:nowrap">'+esc(new Date(f.fecha).toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit",year:"numeric"})+" "+new Date(f.fecha).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}))+'</td><td style="padding:7px 4px;border-bottom:1px dotted #eee1ef;font-weight:700">'+esc(f.evento)+'</td><td style="padding:7px 4px;border-bottom:1px dotted #eee1ef">'+esc(f.por)+'</td><td style="padding:7px 4px;border-bottom:1px dotted #eee1ef">'+esc(f.obs||"")+'</td></tr>').join("")
    +'</tbody></table><div style="font-size:11px;color:var(--muted);margin-top:8px">Los eventos anteriores a la activación de la auditoría no aparecen acá.</div>';
  }catch(e){
   $("historialBody").innerHTML='<div class="err">❌ '+esc(e.message||"No se pudo cargar")+' (¿ya corriste sql-auditoria.sql en Supabase?)</div>';

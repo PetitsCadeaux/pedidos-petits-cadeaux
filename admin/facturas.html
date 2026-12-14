@@ -298,7 +298,7 @@ function renderTotales(){
 function fmtFechaCorta(iso){
  if(!iso)return "-";
  const [y,m,d]=iso.split("-");
- return `${d}/${m}/${y.slice(2)}`;
+ return `${d}/${m}/${y}`;
 }
 
 // ---- Item calculation, matching the "precio con IVA / bonif / precio final / subtotal" logic ----

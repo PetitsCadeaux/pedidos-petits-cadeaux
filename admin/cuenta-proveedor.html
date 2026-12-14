@@ -189,7 +189,7 @@ function fillProveedorSelect(){
 function fmtFechaCorta(iso){
  if(!iso)return "-";
  const [y,m,d]=iso.split("-");
- return `${d}/${m}/${y.slice(2)}`;
+ return `${d}/${m}/${y}`;
 }
 
 function renderProveedores(){

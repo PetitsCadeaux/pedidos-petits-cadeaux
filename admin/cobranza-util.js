@@ -3,7 +3,7 @@
 window.Cobr=(function(){
  const r2=n=>Math.round((Number(n)+Number.EPSILON)*100)/100;
  const money=n=>new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",minimumFractionDigits:0,maximumFractionDigits:2}).format(n||0);
- const fecha=iso=>new Date(iso).toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit",year:"2-digit"});
+ const fecha=iso=>new Date(iso).toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit",year:"numeric"});
  const pedidoCobrado=o=>["Efectivo","Transferencia","Mercado Pago"].includes(o.cobro)||(o.estado_pago==="Mercado Pago"&&!!o.pagado);
  // Lo que falta cobrar de un pedido (0 si ya figura cobrado)
  const faltaCobrar=o=>{

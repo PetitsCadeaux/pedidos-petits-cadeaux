@@ -197,6 +197,7 @@ button{border:0;border-radius:15px;font:800 15px Inter,Arial,sans-serif;cursor:p
 <script>
 const SUPABASE_URL="https://stkfdzqwcnzievrmivaj.supabase.co";
 const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN0a2ZkenF3Y256aWV2cm1pdmFqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg4ODM4MzIsImV4cCI6MjEwNDQ1OTgzMn0.rMlhM8TBZhtwroF3lOwRBB8LOyRplPgZQnsUWtjptsM";
+const fdmy=v=>{if(!v)return"";const m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+"/"+m[2]+"/"+m[1]:String(v)};
 const fechaAR=iso=>iso?new Date(iso).toLocaleDateString("en-CA",{timeZone:"America/Argentina/Buenos_Aires"}):"";
 const $=id=>document.getElementById(id);
 const money=n=>new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:0}).format(n||0);
@@ -302,7 +303,7 @@ function fillDomicilioSelect(){
 
 function fmtFechaCorta(iso){
  const d=new Date(iso);
- return d.toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit",year:"2-digit"});
+ return d.toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit",year:"numeric"});
 }
 
 function renderClients(){
@@ -323,7 +324,7 @@ function renderClients(){
   const filaPedido=o=>
    {
     const cobr=pedidoCobrado(o),falta=faltaCobrar(o),parcial=!cobr&&(Number(o.cobrado_monto)||0)>0.005;
-    const est=o.total==null?"":cobr?'<span class="badge-c cob">Cobrado</span>':parcial?'<span class="badge-c parcial">Cobrado parcial · falta '+money(falta)+'</span>':o.cobro==="Transf. pendiente"?'<span class="badge-c pend" style="background:#eef3ff;color:#1a56b0;border:1px dashed #6f95d8">Por cobrar · Transferencia'+(o.cobro_fecha?' · pagará el '+new Date(o.cobro_fecha).toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit",timeZone:"America/Argentina/Buenos_Aires"}):"")+'</span>':o.cobro==="Demorado"?'<span class="badge-c pend" style="background:#fde8e8;color:#a13030">Demorado</span>':'<span class="badge-c pend">Por cobrar</span>';
+    const est=o.total==null?"":cobr?'<span class="badge-c cob">Cobrado</span>':parcial?'<span class="badge-c parcial">Cobrado parcial · falta '+money(falta)+'</span>':o.cobro==="Transf. pendiente"?'<span class="badge-c pend" style="background:#eef3ff;color:#1a56b0;border:1px dashed #6f95d8">Por cobrar · Transferencia'+(o.cobro_fecha?' · pagará el '+new Date(o.cobro_fecha).toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"America/Argentina/Buenos_Aires"}):"")+'</span>':o.cobro==="Demorado"?'<span class="badge-c pend" style="background:#fde8e8;color:#a13030">Demorado</span>':'<span class="badge-c pend">Por cobrar</span>';
     const rem=o.remito_nro?` · <b style="color:#654273">Remito ${String(o.remito_pto_vta||1).padStart(4,"0")}-${String(o.remito_nro).padStart(8,"0")}</b>`:(o.factura_cae?` · <b style="color:#654273">Fact. ${String(o.factura_pto_vta||0).padStart(4,"0")}-${String(o.factura_nro||0).padStart(8,"0")}</b>`:"");
     return `<div class="mini-row"><span>Pedido ${fmtFechaCorta(o.created_at)} · ${esc(o.comercio||"-")}${rem} ${est}</span><span>${o.total==null?"A confirmar":money(o.total)}</span></div>`;
    }
@@ -338,10 +339,10 @@ function renderClients(){
   const pagosHtml=(credito>0.005?`<div class="mini-row" style="color:#177a4d;font-weight:700"><span>Saldo a favor disponible (se usa en la próxima cobranza)</span><span>${money(credito)}</span></div>`:"")+c.pagos.slice().sort((a,b)=>new Date(b.fecha)-new Date(a.fecha)||b.id-a.id).map(p=>{
    const imp=links.filter(l=>l.pago_id===p.id).length;
    const det=[p.medio,p.referencia,p.nota].filter(Boolean).map(esc).join(" · ");
-   return `<div class="mini-row"><span>${p.fecha}${det?" · "+det:""}${imp?` · aplicada a ${imp} pedido${imp===1?"":"s"}`:""}</span><span>${money(p.monto)} <button class="del-pago" title="${p.medio?"Anular (los pedidos vuelven a por cobrar)":"Borrar"}" onclick="event.stopPropagation();borrarPago(${p.id},${p.medio?"true":"false"})">✕</button></span></div>`;
+   return `<div class="mini-row"><span>${fdmy(p.fecha)}${det?" · "+det:""}${imp?` · aplicada a ${imp} pedido${imp===1?"":"s"}`:""}</span><span>${money(p.monto)} <button class="del-pago" title="${p.medio?"Anular (los pedidos vuelven a por cobrar)":"Borrar"}" onclick="event.stopPropagation();borrarPago(${p.id},${p.medio?"true":"false"})">✕</button></span></div>`;
   }).join("")||'<div class="mini-row"><span>Sin cobranzas registradas</span></div>';
   const saldosHtml=(c.saldos||[]).slice().sort((a,b)=>new Date(b.fecha)-new Date(a.fecha)).map(s=>
-   `<div class="mini-row"><span>${s.fecha} ${s.nota?"· "+s.nota:""}</span><span>${money(s.monto)} <button class="del-pago" onclick="event.stopPropagation();borrarSaldo(${s.id})">✕</button></span></div>`
+   `<div class="mini-row"><span>${fdmy(s.fecha)} ${s.nota?"· "+s.nota:""}</span><span>${money(s.monto)} <button class="del-pago" onclick="event.stopPropagation();borrarSaldo(${s.id})">✕</button></span></div>`
   ).join("")||'';
 
   return `<div class="client" onclick="toggleClient('${c.key.replace(/'/g,"\\'")}')">
