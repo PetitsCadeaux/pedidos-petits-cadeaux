@@ -337,7 +337,7 @@ function renderClients(){
   const credito=creditoDe(c);
   const pagosHtml=(credito>0.005?`<div class="mini-row" style="color:#177a4d;font-weight:700"><span>Saldo a favor disponible (se usa en la próxima cobranza)</span><span>${money(credito)}</span></div>`:"")+c.pagos.slice().sort((a,b)=>new Date(b.fecha)-new Date(a.fecha)||b.id-a.id).map(p=>{
    const imp=links.filter(l=>l.pago_id===p.id).length;
-   const det=[p.medio,p.referencia,p.nota].filter(Boolean).map(esc).join(" · ");
+   const det=[p.medio,Cobr.esSaldoHR(p)?"Saldos anteriores":p.referencia,p.nota].filter(Boolean).map(esc).join(" · ");
    return `<div class="mini-row"><span>${fdmy(p.fecha)}${det?" · "+det:""}${imp?` · aplicada a ${imp} pedido${imp===1?"":"s"}`:""}</span><span>${money(p.monto)} <button class="del-pago" title="${p.medio?"Anular (los pedidos vuelven a por cobrar)":"Borrar"}" onclick="event.stopPropagation();borrarPago(${p.id},${p.medio?"true":"false"})">✕</button></span></div>`;
   }).join("")||'<div class="mini-row"><span>Sin cobranzas registradas</span></div>';
   const saldosHtml=(c.saldos||[]).slice().sort((a,b)=>new Date(b.fecha)-new Date(a.fecha)).map(s=>
@@ -403,6 +403,7 @@ async function cargarTodo(){
 }
 
 // ---- Registrar cobranza: se reparte entre los pedidos más antiguos sin cobrar ----
+const totalSaldosAplicados=()=>r2([...document.querySelectorAll("[data-saldo]")].reduce((s,i)=>s+(parseFloat(i.value)||0),0));
 let repartoManual=false; // true cuando el reparto se editó a mano (entonces el monto se completa solo)
 function lineaHtml(){
  return `<div class="pl" style="border:1px solid #eadcef;border-radius:12px;padding:8px;margin-top:8px;position:relative">
@@ -428,7 +429,7 @@ function editoReparto(){
  repartoManual=true;
  const c=clienteDelModal();
  if(c&&document.querySelectorAll("#pagoLineas .pl").length===1){
-  const sal=r2(parseFloat(($("cobroSaldo")||{}).value)||0);
+  const sal=totalSaldosAplicados();
   const ped=r2([...document.querySelectorAll("[data-cobro]")].reduce((s,i)=>s+(parseFloat(i.value)||0),0));
   const need=r2(sal+Math.max(0,ped-creditoDe(c)));
   document.querySelector("#pagoLineas .pl-monto").value=need>0.004?need:"";
@@ -444,9 +445,9 @@ function renderRepartoCobro(){
  const lista=pedidosPorCobrar(c),credito=creditoDe(c),sp=Cobr.saldosPendientes(c),totSp=r2(sp.reduce((s,x)=>s+x.pendiente,0));
  info.innerHTML=(totSp>0.005?"Saldos anteriores pendientes: <b>"+money(totSp)+"</b>. ":"")+(lista.length?"Pendiente de cobro en pedidos: <b>"+money(lista.reduce((s,o)=>s+faltaCobrar(o),0))+"</b>. ":"No hay pedidos pendientes de cobro. ")
   +(credito>0.005?'Saldo a favor disponible: <b style="color:#177a4d">'+money(credito)+"</b> (se suma al reparto).":"");
- const htmlSaldos=sp.length?'<div style="font-size:12px;color:var(--muted);margin-top:10px">Se aplica primero a los <b>saldos anteriores</b>, del más viejo al más nuevo.</div><div style="margin-top:6px">'
-  +sp.map(x=>`<div class="mini-row"><span>${fdmy(x.fecha)} · ${esc(Cobr.notaSaldo(x.nota)||"Saldo anterior")}</span><span>${money(x.pendiente)}</span></div>`).join("")
-  +`<div class="op-line"><div><strong>Aplicar a saldos anteriores</strong><br><span style="color:var(--muted)">Pendiente ${money(totSp)}</span></div><input type="number" step="0.01" min="0" id="cobroSaldo" placeholder="0" oninput="editoReparto()"></div></div>`:"";
+ const htmlSaldos=sp.length?'<div style="font-size:12px;color:var(--muted);margin-top:10px">Se aplica primero a los <b>saldos anteriores</b>, del más viejo al más nuevo. Podés elegir a cuáles y cuánto.</div><div style="margin-top:6px">'
+  +sp.map(x=>`<div class="op-line"><div><strong>${fdmy(x.fecha)}</strong> · ${esc(Cobr.notaSaldo(x.nota)||"Saldo anterior")}<br><span style="color:var(--muted)">Falta cobrar ${money(x.pendiente)}</span></div><input type="number" step="0.01" min="0" data-saldo="${x.id}" data-max="${x.pendiente}" placeholder="0" oninput="editoReparto()"></div>`).join("")
+  +'</div>':"";
  box.innerHTML=htmlSaldos+(lista.length?'<div style="font-size:12px;color:var(--muted);margin-top:10px">'+(sp.length?'Después, a los pedidos':'Se aplica primero a los pedidos')+' <b>más antiguos ya entregados</b>. Los que aún no se entregaron quedan en 0 (podés cargarles un adelanto a mano).</div><div style="margin-top:6px">'
   +lista.map(o=>`<div class="op-line"><div><strong>${fmtFechaCorta(o.created_at)}</strong> · ${esc(o.comercio||"-")} · Pedido #${o.id}<br><span style="color:var(--muted)">Falta cobrar ${money(faltaCobrar(o))}</span>${entregado(o)?"":' <span style="color:#a15c00;font-weight:700">· Sin entregar</span>'}</div><input type="number" step="0.01" min="0" data-cobro="${o.id}" placeholder="0" oninput="editoReparto()"></div>`).join("")
   +'</div>':"")+((sp.length||lista.length)?'<div id="cobroResumen" style="margin-top:8px;font-weight:700;font-size:13px"></div>':"");
@@ -456,8 +457,10 @@ function repartirCobro(){
  const c=clienteDelModal();if(!c){actualizarTotalPagos();return}
  if(repartoManual){resumenCobro();return}
  let resto=totalMonto();
- const sIn=$("cobroSaldo");
- if(sIn){const tot=r2(Cobr.saldosPendientes(c).reduce((s,x)=>s+x.pendiente,0));const ap=Math.min(resto,tot);sIn.value=ap>0.004?r2(ap):"";resto=r2(resto-ap)}
+ document.querySelectorAll("[data-saldo]").forEach(inp=>{
+  const ap=Math.min(resto,parseFloat(inp.dataset.max)||0);
+  inp.value=ap>0.004?r2(ap):"";resto=r2(resto-ap);
+ });
  resto=r2(resto+creditoDe(c));
  document.querySelectorAll("[data-cobro]").forEach(inp=>{
   const o=c.pedidos.find(x=>x.id===+inp.dataset.cobro);
@@ -478,7 +481,7 @@ function resumenCobro(){
  const c=clienteDelModal();if(!c)return;
  const monto=totalMonto(),credito=creditoDe(c);
  const aplicadoPed=r2([...document.querySelectorAll("[data-cobro]")].reduce((s,i)=>s+(parseFloat(i.value)||0),0));
- const aplicadoSal=r2(parseFloat(($("cobroSaldo")||{}).value)||0);
+ const aplicadoSal=totalSaldosAplicados();
  const aplicado=r2(aplicadoPed+aplicadoSal);
  const disponible=r2(monto+credito),sobra=r2(disponible-aplicado);
  if(sobra<-0.005){el.innerHTML='<span style="color:#9b3040">Repartiste '+money(aplicado)+', más que lo disponible ('+money(disponible)+').</span>';return}
@@ -502,9 +505,9 @@ async function guardarPago(){
  const c=clienteDelModal();
  const items=[...document.querySelectorAll("[data-cobro]")].map(i=>({pedido_id:+i.dataset.cobro,monto:r2(parseFloat(i.value)||0)})).filter(x=>x.monto>0);
  const aplicado=r2(items.reduce((s,i)=>s+i.monto,0));
- const sal=r2(parseFloat(($("cobroSaldo")||{}).value)||0);
- const pendSal=c?r2(Cobr.saldosPendientes(c).reduce((s,x)=>s+x.pendiente,0)):0;
- if(sal>pendSal+0.005)return err("Lo aplicado a saldos anteriores supera lo que se debe ("+money(pendSal)+").");
+ const saldoItems=[...document.querySelectorAll("[data-saldo]")].map(i=>({saldo_id:i.dataset.saldo,monto:r2(parseFloat(i.value)||0),max:parseFloat(i.dataset.max)||0})).filter(x=>x.monto>0);
+ const sal=r2(saldoItems.reduce((s,x)=>s+x.monto,0));
+ if(saldoItems.some(x=>x.monto>x.max+0.005))return err("Un monto supera lo que falta cobrar de un saldo anterior.");
  if(sal>monto+0.005)return err("Lo aplicado a saldos anteriores supera el monto cobrado.");
  const montoPed=r2(monto-sal);
  if(aplicado>r2(montoPed+(c?creditoDe(c):0))+0.005)return err("Repartiste más de lo disponible.");
@@ -527,10 +530,10 @@ async function guardarPago(){
    guardados++;return d;
   };
   // Cada pago queda como una cobranza propia (con su medio y su número); cubre primero saldos anteriores y después pedidos.
-  const plan=Cobr.distribuirPagos(lineas,sal,items);
+  const plan=Cobr.distribuirPagos(lineas,saldoItems.map(x=>({saldo_id:x.saldo_id,monto:x.monto})),items);
   const nros=[];
   for(const p of plan){
-   if(p.sal>0.005)nros.push(await llamar({p_domicilio:domicilio,p_fecha:fecha,p_medio:p.medio,p_referencia:"SALDO-HR",
+   if(p.sal>0.005)nros.push(await llamar({p_domicilio:domicilio,p_fecha:fecha,p_medio:p.medio,p_referencia:"SALDO-HR:"+p.salItems.map(x=>x.saldo_id+"="+x.monto).join(";"),
     p_nota:[nota,p.ref?"Ref. "+p.ref:""].filter(Boolean).join(" · ")||"Aplicado a saldos anteriores",p_monto:p.sal,p_items:[]}));
    if(p.resto>0.005)nros.push(await llamar({p_domicilio:domicilio,p_fecha:fecha,p_medio:p.medio,p_referencia:p.ref,p_nota:nota,p_monto:p.resto,p_items:p.items}));
   }
