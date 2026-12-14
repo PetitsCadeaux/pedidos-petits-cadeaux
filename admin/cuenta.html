@@ -278,7 +278,7 @@ function buildClients(){
   map[key].debe+=(s.monto||0);
  });
  clients=Object.values(map).map(c=>{
-  const haber=(c.pagos||[]).reduce((s,p)=>s+(p.monto||0),0);
+  const haber=Cobr.haberCliente(c.pedidos,c.pagos,links);
   return {...c,comercios:[...c.comercios],alias:[...c.alias],pagos:c.pagos||[],saldos:c.saldos||[],haber,saldo:c.debe-haber};
  }).sort((a,b)=>b.saldo-a.saldo);
 }

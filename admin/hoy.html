@@ -139,12 +139,14 @@ async function cargar(){
   get("stock_productos?select=producto,cantidad,stock_minimo",true)
  ]);
  const ncApl=await get("nc_aplicaciones?select=factura_id,monto&limit=5000",true);
- const [pagosC,saldosC,unifC]=await Promise.all([
-  get("pagos_clientes?select=id,domicilio,monto&limit=5000",true),
+ let [pagosC,saldosC,unifC]=await Promise.all([
+  get("pagos_clientes?select=id,domicilio,monto,medio&limit=5000",true),
   get("saldos_iniciales?select=domicilio,monto&limit=5000",true),
   get("clientes_unificados?select=origen,destino",true)
  ]);
- return {peds,provs,stock,ncApl:ncApl||[],pagosC:pagosC||[],saldosC:saldosC||[],unifC:unifC||[]};
+ if(pagosC===null)pagosC=await get("pagos_clientes?select=id,domicilio,monto&limit=5000",true);
+ const linksC=await get("pagos_clientes_pedidos?select=pago_id,pedido_id,monto&limit=20000",true);
+ return {peds,provs,stock,ncApl:ncApl||[],pagosC:pagosC||[],saldosC:saldosC||[],unifC:unifC||[],linksC:linksC||[]};
 }
 
 
@@ -160,11 +162,12 @@ function clientesConDeuda(D){
  const map={};
  const get=(k,dom)=>map[k]||(map[k]={key:k,domicilio:orig[k]||dom,comercios:new Set(),pedidos:[],saldos:[],debe:0,haber:0});
  D.peds.filter(o=>!o.anulado&&o.domicilio).forEach(o=>{const c=get(canon(o.domicilio),o.domicilio);c.comercios.add(o.comercio||"Sin nombre");c.pedidos.push(o);if(o.total!=null)c.debe+=o.total});
- D.pagosC.forEach(p=>{if(p.domicilio)get(canon(p.domicilio),p.domicilio).haber+=p.monto||0});
+ const pagosPor={};D.pagosC.forEach(p=>{if(p.domicilio){get(canon(p.domicilio),p.domicilio);(pagosPor[canon(p.domicilio)]=pagosPor[canon(p.domicilio)]||[]).push(p)}});
  D.saldosC.forEach(x=>{if(x.domicilio){const c=get(canon(x.domicilio),x.domicilio);c.saldos.push(x);c.debe+=x.monto||0}});
  return Object.values(map).map(c=>{
   const pend=Cobr.pedidosPorCobrar({pedidos:c.pedidos});
   const masViejo=pend.length?diasEntre(String(pend[0].created_at).slice(0,10),hoyISO):0;
+  c.haber=Cobr.haberCliente(c.pedidos,pagosPor[c.key],D.linksC);
   const saldo=c.debe-c.haber;
   return {...c,comercios:[...c.comercios],saldo,pend:pend.length,dias:masViejo,
    score:saldo*(1+Math.max(0,masViejo)/30),wa:(c.pedidos.slice().reverse().find(o=>o.whatsapp)||{}).whatsapp||""};

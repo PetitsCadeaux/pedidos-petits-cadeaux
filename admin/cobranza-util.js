@@ -10,6 +10,20 @@ window.Cobr=(function(){
   if(o.total==null||pedidoCobrado(o))return 0;
   return Math.max(0,r2(o.total-(Number(o.cobrado_monto)||0)));
  };
+ // Lo cobrado de un pedido por fuera de las cobranzas registradas (marcado Efectivo/Transferencia/MP): total menos lo imputado por cobranzas
+ const cobradoDirecto=(o,links)=>{
+  if(o.total==null||!pedidoCobrado(o))return 0;
+  const imp=(links||[]).filter(l=>l.pedido_id===o.id).reduce((s,l)=>s+(Number(l.monto)||0),0);
+  return Math.max(0,r2(o.total-imp));
+ };
+ // Total cobrado de un cliente (lo que se resta a lo facturado). Suma: cobranzas con medio + lo cobrado directo en pedidos.
+ // Las cobranzas viejas (sin medio) se asumen ya reflejadas en los pedidos marcados cobrados: se toma el mayor de los dos.
+ function haberCliente(pedidos,pagos,links){
+  const conMedio=(pagos||[]).filter(p=>p.medio).reduce((s,p)=>s+(Number(p.monto)||0),0);
+  const viejas=(pagos||[]).filter(p=>!p.medio).reduce((s,p)=>s+(Number(p.monto)||0),0);
+  const directo=(pedidos||[]).reduce((s,o)=>s+cobradoDirecto(o,links),0);
+  return r2(conMedio+Math.max(viejas,directo));
+ }
  // Pedidos del cliente con algo por cobrar, del más antiguo al más nuevo
  const pedidosPorCobrar=c=>c.pedidos.filter(o=>faltaCobrar(o)>0.005).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)||a.id-b.id);
  function waNumero(t){
@@ -48,5 +62,5 @@ window.Cobr=(function(){
   }
   window.open(url,"_blank");
  }
- return {r2,money,pedidoCobrado,faltaCobrar,pedidosPorCobrar,waNumero,textoRecordatorio,copiarTexto,abrirWA};
+ return {r2,money,pedidoCobrado,faltaCobrar,cobradoDirecto,haberCliente,pedidosPorCobrar,waNumero,textoRecordatorio,copiarTexto,abrirWA};
 })();
