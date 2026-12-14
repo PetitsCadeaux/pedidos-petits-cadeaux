@@ -139,7 +139,7 @@ function calcular(){
  const desde=$("desde").value;
  // Movimientos: debe (pedidos, saldos anteriores) y haber (cobranzas)
  const mov=[];
- datos.saldos.forEach(s=>mov.push({f:dia(s.fecha),ord:0,concepto:s.nota||"Saldo anterior",det:"",debe:Number(s.monto)||0,haber:0,tipo:"saldo"}));
+ datos.saldos.forEach(s=>mov.push({f:dia(s.fecha),ord:0,concepto:Cobr.notaSaldo(s.nota)||"Saldo anterior",det:"",debe:Number(s.monto)||0,haber:0,tipo:"saldo"}));
  datos.pedidos.forEach(o=>{
   const comp=o.factura_cae?"Factura C "+fmtNro(o.factura_pto_vta,o.factura_nro):(o.remito_nro?"Remito "+fmtNro(o.remito_pto_vta||1,o.remito_nro):"Pedido #"+o.id);
   mov.push({f:dia(o.created_at),ord:1,concepto:comp,det:(o.comercio||"")+(o.factura_cae||o.remito_nro?" · Pedido #"+o.id:""),debe:o.total==null?0:Number(o.total),haber:0,tipo:"pedido",aconfirmar:o.total==null});

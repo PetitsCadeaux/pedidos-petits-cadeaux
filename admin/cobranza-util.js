@@ -26,6 +26,8 @@ window.Cobr=(function(){
   const directo=(pedidos||[]).reduce((s,o)=>s+cobradoDirecto(o,links),0);
   return r2(conMedio+fijos+Math.max(viejas,directo));
  }
+ // Nombre a mostrar de la nota de un saldo anterior
+ const notaSaldo=n=>String(n||"").replace(/^\s*cuaderno/i,"Remito manual").replace(/^\s*hoja de ruta(?!\s*manual)/i,"Hoja de ruta manual");
  // Pedidos del cliente con algo por cobrar, del más antiguo al más nuevo
  const pedidosPorCobrar=c=>c.pedidos.filter(o=>faltaCobrar(o)>0.005).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)||a.id-b.id);
  function waNumero(t){
@@ -73,5 +75,5 @@ window.Cobr=(function(){
   }
   window.open(url,"_blank");
  }
- return {r2,money,pedidoCobrado,faltaCobrar,cobradoDirecto,haberCliente,pedidosPorCobrar,waNumero,textoRecordatorio,copiarTexto,abrirWA};
+ return {notaSaldo,r2,money,pedidoCobrado,faltaCobrar,cobradoDirecto,haberCliente,pedidosPorCobrar,waNumero,textoRecordatorio,copiarTexto,abrirWA};
 })();
