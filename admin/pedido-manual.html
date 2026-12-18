@@ -150,7 +150,7 @@ const PRODUCTS_FALLBACK=[
 
 let PRODUCTS=PRODUCTS_FALLBACK;
 const BUCKET="https://stkfdzqwcnzievrmivaj.supabase.co/storage/v1/object/public/productos-distribuidora/";
-const money=n=>new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:0}).format(n);
+const money=n=>new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",minimumFractionDigits:0,maximumFractionDigits:2}).format(n);
 let activeFilter="Todos";
 let selectedQty=Array(PRODUCTS.length).fill(0);
 let selectedBonif=Array(PRODUCTS.length).fill(0);
@@ -202,7 +202,7 @@ function render(){
   html+=`<div class="product">
    <div class="product-main">
     <div class="product-photo">${p[3]?`<img src="${p[3]}" loading="lazy" alt="">`:""}</div>
-    <div><div class="product-name">${p[0]}</div><div class="product-unit">${money(p[1])} por unidad${bonif(i)>0?` · <span style="color:#177a4d;font-weight:800">-${bonif(i)}%</span>`:""}</div></div>
+    <div><div class="product-name">${p[0]}</div><div class="product-unit">${money(p[1])} ${$("canal").value==="mayorista"?"por caja":"por unidad"}${bonif(i)>0?` · <span style="color:#177a4d;font-weight:800">-${bonif(i)}%</span>`:""}</div></div>
    </div>
    <div class="product-right">
     <div class="qty-box"><button onclick="changeQty(${i},-1)">−</button><input readonly value="${qty(i)}"><button onclick="changeQty(${i},1)">+</button></div>
