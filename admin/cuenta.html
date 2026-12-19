@@ -88,6 +88,43 @@ button{border:0;border-radius:15px;font:800 15px Inter,Arial,sans-serif;cursor:p
  .client-cols div{text-align:right;min-width:92px;font-weight:700;font-size:14px}
  .client-cols span{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:800}
 }
+
+/* ===== Cuenta corriente: tabla ancha estilo sistema de gestión ===== */
+.toolbar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.toolbar .search{margin:0;flex:1 1 100%}.toolbar .fchips{margin:0}.tb-actions{display:flex;gap:8px;flex-wrap:wrap}
+.cl-head,.dsk{display:none}
+.dcol{min-width:0}.btn-doc{display:block;width:100%;margin-top:8px;padding:11px 14px;background:#fff;border:1px solid #ddcde4;color:#542477;border-radius:12px;font:700 13px Inter,Arial,sans-serif;text-align:left;cursor:pointer}
+.btn-doc:hover{background:#f6f0fa;border-color:#a66ac7}
+.unif{font-size:11px;background:#f1e8f7;color:#6d3a97;border-radius:99px;padding:1px 7px;margin-left:6px;font-weight:800}
+.client.is-open{box-shadow:0 0 0 2px #c7a3e0 inset}
+@media(max-width:999px){.client .unif{display:none}.detail .dcol+.dcol{margin-top:12px}}
+@media(min-width:1000px){
+ main.ancha{max-width:none!important}
+ .toolbar .search{flex:0 1 380px;order:2}.toolbar #countLabel{order:1;font-size:15px}.toolbar .fchips{order:3}.tb-actions{order:4;margin-left:auto}
+ #clientsList{background:#fff;border:1px solid var(--pro-line);border-radius:14px;overflow:hidden;box-shadow:0 1px 2px rgba(47,29,69,.05),0 6px 18px rgba(47,29,69,.05)}
+ .cl-head,.client-top{display:grid;grid-template-columns:minmax(220px,2.1fr) minmax(160px,1.6fr) 70px 110px 130px 130px 140px 230px;align-items:center;column-gap:14px}
+ .cl-head{padding:10px 18px;background:#2f1d45;color:#e9dcf5;border-radius:14px 14px 0 0;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;margin-top:14px;position:sticky;top:0;z-index:5}
+ .cl-head .r,.c-n,.client-cols div,.saldo{text-align:right}
+ #clientsList{border-top-left-radius:0;border-top-right-radius:0;margin-top:0}
+ .client{margin:0!important;border:0!important;border-bottom:1px solid #f0e8f5!important;border-radius:0!important;background:#fff!important;padding:11px 18px!important;box-shadow:none!important;transition:background .12s}
+ .client:nth-child(even){background:#fcfaff!important}
+ .client:hover{background:#f4ecfa!important}
+ .client.is-open{background:#f8f1fc!important;box-shadow:inset 4px 0 0 #7d45a9!important}
+ .client-right{display:contents}.client-cols{display:contents}
+ .client-cols div{min-width:0;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}.client-cols span{display:none}
+ .client-shops{display:none}.dsk{display:block}
+ .client-addr{font-size:14.5px;font-weight:800}
+ .c-com{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .c-n{font-weight:700}.c-ult{font-size:13px;color:#5f4d68}
+ .saldo-label{display:none}.saldo-val{font-size:16px!important}
+ .client.ok .saldo-val{color:#177a4d}
+ .c-acc{display:flex;justify-content:flex-end;align-items:center;gap:6px}
+ .c-acc .btn-wa{margin:0;padding:7px 9px;font-size:14px;border-radius:9px}.c-acc .btn-cobrar{min-width:78px;padding:8px 14px;border-radius:9px}
+ .c-acc>span{display:none}
+ .detail.open{display:grid;grid-template-columns:1.5fr 1.2fr .9fr;gap:30px;margin-top:12px;padding-top:14px;border-top:1px solid #e6d9ee}
+ .detail .dcol h4{margin-bottom:6px}
+ .totales{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 .btn-wa{border:1px solid #bfe3cf;background:#e9f8ef;color:#177a4d;border-radius:12px;padding:9px 11px;font-size:16px;cursor:pointer;margin-right:6px}
 </style>
 <link rel="stylesheet" href="ancho.css">
@@ -99,7 +136,7 @@ button{border:0;border-radius:15px;font:800 15px Inter,Arial,sans-serif;cursor:p
 </header>
 <script src="menu.js"></script>
 
-<main>
+<main class="ancha">
 
 <div id="noSession" class="card" style="display:none;text-align:center">
  <p>Tenés que iniciar sesión primero en el panel de pedidos.</p>
@@ -110,16 +147,14 @@ button{border:0;border-radius:15px;font:800 15px Inter,Arial,sans-serif;cursor:p
 
  <div class="totales" id="totales"></div>
 
- <div class="card">
-  <div class="topbar">
-   <strong id="countLabel">0 clientes</strong>
-   <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn-top primary" id="abrirCobranzaBtn">Registrar cobranza</button><button type="button" class="btn-top" id="abrirSaldoBtn">Cargar saldo anterior</button><button type="button" class="btn-top" id="abrirUnifBtn">Unificar clientes</button></div>
-   <button class="logout" id="exportExcelBtn" style="padding:9px 15px;background:#fff;border:1px solid #ddcde4;color:#654273;border-radius:15px;font:800 13px Inter,Arial,sans-serif;cursor:pointer">⬇️ Exportar Excel</button>
-  </div>
+ <div class="card toolbar">
+  <strong id="countLabel">0 clientes</strong>
   <input id="searchClients" class="search" placeholder="🔎 Buscar por domicilio o comercio...">
   <div class="fchips" id="saldoFilters"><button type="button" class="chip active" data-f="todos">Todos</button><button type="button" class="chip" data-f="debe">Con saldo pendiente</button><button type="button" class="chip" data-f="aldia">Al día</button></div>
+  <div class="tb-actions"><button type="button" class="btn-top primary" id="abrirCobranzaBtn">Registrar cobranza</button><button type="button" class="btn-top" id="abrirSaldoBtn">Cargar saldo anterior</button><button type="button" class="btn-top" id="abrirUnifBtn">Unificar clientes</button><button class="btn-top" id="exportExcelBtn">⬇️ Exportar Excel</button></div>
  </div>
 
+ <div class="cl-head"><div>Cliente / domicilio</div><div>Comercio</div><div class="r">Pedidos</div><div>Último pedido</div><div class="r">Facturado</div><div class="r">Cobrado</div><div class="r">Saldo</div><div class="r">Acciones</div></div>
  <div id="clientsList"></div>
 
  <div class="modal-bg" id="mCobranza">
@@ -343,29 +378,32 @@ function renderClients(){
    `<div class="mini-row"><span>${fdmy(s.fecha)} ${s.nota?"· "+esc(Cobr.notaSaldo(s.nota)):""}</span><span>${money(s.monto)} <button class="del-pago" onclick="event.stopPropagation();borrarSaldo(${s.id})">✕</button></span></div>`
   ).join("")||'';
 
-  return `<div class="client" onclick="toggleClient('${c.key.replace(/'/g,"\\'")}')">
+  const ver=c.comercios.length?esc(c.comercios.join(", ")):"—";
+  return `<div class="client ${open?"is-open":""} ${saldado?"ok":"debe"}" onclick="toggleClient('${c.key.replace(/'/g,"\\'")}')">
    <div class="client-top">
-    <div>
-     <div class="client-addr">📍 ${c.domicilio}</div>
+    <div class="c-main">
+     <div class="client-addr">📍 ${c.domicilio}${c.alias&&c.alias.length?` <span class="unif" title="${esc(c.alias.join(" | "))}">🔗 ${c.alias.length}</span>`:""}</div>
      <div class="client-shops">${c.comercios.join(", ")} · ${c.pedidos.length} pedido${c.pedidos.length===1?"":"s"}${c.alias&&c.alias.length?` · <span title="${esc(c.alias.join(" | "))}">🔗 unificado (${c.alias.length})</span>`:""}</div>
     </div>
+    <div class="dsk c-com" title="${ver}">${ver}</div>
+    <div class="dsk c-n">${c.pedidos.length}</div>
+    <div class="dsk c-ult">${c.pedidos.length?fmtFechaCorta(c.pedidos.reduce((m,o)=>o.created_at>m?o.created_at:m,"")):"—"}</div>
     <div class="client-right">
      <div class="client-cols"><div><span>Facturado</span>${money(c.debe)}</div><div><span>Cobrado</span>${money(c.haber)}</div></div>
      <div class="saldo">
       <div class="saldo-label">${saldado?"Al día":"Debe"}</div>
       <div class="saldo-val ${saldado?"saldado":"debe"}">${money(Math.abs(c.saldo))}</div>
      </div>
-     ${saldado?'<span style="width:84px"></span>':`<button type="button" class="btn-wa" title="Copiar el texto con todo lo adeudado" onclick="event.stopPropagation();copiarRecordatorio('${c.key.replace(/'/g,"\\'")}',this)">📋</button><button type="button" class="btn-wa" title="Enviar recordatorio de deuda por WhatsApp" onclick="event.stopPropagation();recordatorioWA('${c.key.replace(/'/g,"\\'")}')">💬</button><button type="button" class="btn-cobrar" onclick="event.stopPropagation();abrirCobranza('${c.key.replace(/'/g,"\\'")}')">Cobrar</button>`}
+     <div class="c-acc">${saldado?'<span style="width:84px"></span>':`<button type="button" class="btn-wa" title="Copiar el texto con todo lo adeudado" onclick="event.stopPropagation();copiarRecordatorio('${c.key.replace(/'/g,"\\'")}',this)">📋</button><button type="button" class="btn-wa" title="Enviar recordatorio de deuda por WhatsApp" onclick="event.stopPropagation();recordatorioWA('${c.key.replace(/'/g,"\\'")}')">💬</button><button type="button" class="btn-cobrar" onclick="event.stopPropagation();abrirCobranza('${c.key.replace(/'/g,"\\'")}')">Cobrar</button>`}</div>
     </div>
    </div>
    <div class="detail ${open?"open":""}">
-    <h4>Pedidos</h4>
-    ${pedidosHtml}
-    ${saldosHtml?`<h4 style="margin-top:12px">Saldo pendiente anterior</h4>${saldosHtml}`:""}
-    <h4 style="margin-top:12px">Cobranzas registradas</h4>
-    ${pagosHtml}
-    <button onclick="event.stopPropagation();window.open('estado-cuenta.html?domicilio=${encodeURIComponent(c.domicilio)}','_blank')" style="margin-top:12px;width:100%;padding:11px;background:linear-gradient(135deg,#542477,#7d45a9);color:#fff;border:0;border-radius:14px;font:800 13px Inter,Arial,sans-serif;cursor:pointer">📄 Estado de cuenta (para enviar / PDF)</button>
-    <button onclick="event.stopPropagation();window.open('estado-cuenta.html?vista=pagos&domicilio=${encodeURIComponent(c.domicilio)}','_blank')" style="margin-top:8px;width:100%;padding:11px;background:linear-gradient(135deg,#542477,#7d45a9);color:#fff;border:0;border-radius:14px;font:800 13px Inter,Arial,sans-serif;cursor:pointer">🧾 Detalle de pagos registrados (para enviar / PDF)</button>
+    <div class="dcol"><h4>Pedidos</h4>${pedidosHtml}</div>
+    <div class="dcol">${saldosHtml?`<h4>Saldo pendiente anterior</h4>${saldosHtml}`:""}<h4${saldosHtml?' style="margin-top:12px"':""}>Cobranzas registradas</h4>${pagosHtml}</div>
+    <div class="dcol dacc"><h4>Documentos</h4>
+     <button type="button" class="btn-doc" onclick="event.stopPropagation();window.open('estado-cuenta.html?domicilio=${encodeURIComponent(c.domicilio)}','_blank')">📄 Estado de cuenta (enviar / PDF)</button>
+     <button type="button" class="btn-doc" onclick="event.stopPropagation();window.open('estado-cuenta.html?vista=pagos&domicilio=${encodeURIComponent(c.domicilio)}','_blank')">🧾 Detalle de pagos registrados</button>
+    </div>
    </div>
   </div>`;
  }).join("");
